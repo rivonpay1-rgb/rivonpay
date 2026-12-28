@@ -1,0 +1,2 @@
+# RivonPay
+Keep public and sandbox routes credential-free and fictional. Never accept payment details, documents or real personal data. Maintain read-only APIs, integer paise, strict input validation, bound parameters and repository separation. Use local D1 only. No remote creation, pushes or deployments without explicit approval. Run typecheck, lint, browser/API tests with a seeded local server and build. Update docs/PROJECT_STATUS.md after each phase.

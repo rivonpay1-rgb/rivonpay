@@ -1,0 +1,37 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "rivonpay",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-06-01",
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "vars": {
+    "STAGE": "development"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "rivonpay-local",
+      "migrations_dir": "database/migrations"
+    }
+  ],
+  "env": {
+    "demo": {
+      "name": "rivonpay",
+      "vars": {
+        "STAGE": "demo"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "rivonpay-demo",
+          "migrations_dir": "database/migrations"
+        }
+      ]
+    }
+  }
+}

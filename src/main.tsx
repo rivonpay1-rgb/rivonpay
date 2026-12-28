@@ -1,0 +1,57 @@
+import { lazy, Suspense, useEffect } from "react";
+import { createRoot } from "react-dom/client";
+import {
+	BrowserRouter,
+	Routes,
+	Route,
+	useLocation,
+	Link,
+} from "react-router-dom";
+import Public, { links } from "./layouts/Public";
+import Home from "./pages/public/Home";
+import Info from "./pages/public/Info";
+import "@fontsource-variable/inter/index.css";
+import "./styles/base.css";
+import "./styles/public.css";
+const Portal = lazy(() => import("./layouts/Portal"));
+function App() {
+	const { pathname } = useLocation();
+	useEffect(() => {
+		document.title =
+			(links[pathname as keyof typeof links] ??
+				pathname.split("/").slice(2).join(" · ").replaceAll("-", " ")) +
+			" | RivonPay";
+		window.scrollTo(0, 0);
+	}, [pathname]);
+	return (
+		<Suspense fallback={<p>Loading sandbox…</p>}>
+			<Routes>
+				<Route element={<Public />}>
+					<Route index element={<Home />} />
+					{Object.keys(links)
+						.slice(1)
+						.map((path) => (
+							<Route key={path} path={path} element={<Info />} />
+						))}
+					<Route
+						path="*"
+						element={
+							<section className="wrap">
+								<h1>Page unavailable</h1>
+								<Link to="/">Back home</Link>
+							</section>
+						}
+					/>
+				</Route>
+				<Route path="/demo/:role/:page?" element={<Portal key={pathname} />} />
+			</Routes>
+		</Suspense>
+	);
+}
+const root = document.getElementById("root");
+if (root)
+	createRoot(root).render(
+		<BrowserRouter>
+			<App />
+		</BrowserRouter>,
+	);
