@@ -6,11 +6,7 @@ export const policies = {
 	],
 	privacy: [
 		"Privacy information",
-		"Use fictional information only. Practice forms stay in this tab. Demo API records are public. Hosting infrastructure may process request metadata. A final privacy policy is pending.",
-	],
-	terms: [
-		"Terms and conditions",
-		"This sandbox is for evaluation only. It creates no merchant agreement, account or payment obligation. Commercial terms and onboarding are pending.",
+		"Use fictional profile details and a test-only password. Registration stores your test business, website, email alias, Telegram alias, password verifier, agreement and review records in Cloudflare D1 on the hosted demo. Authorized administrators review applications. A session cookie lasts up to one hour. Hosting may process IP addresses for security and request limits. Records may remain until the test database is reset or the administrator removes them. Ask your team administrator for access or deletion. Contact practice forms stay in your tab. Telegram is a separate service. Do not send sensitive information.",
 	],
 	"refund-policy": [
 		"Refund information",

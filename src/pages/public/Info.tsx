@@ -1,10 +1,14 @@
+import Terms from "./Terms";
+import Register from "./Register";
+import Contact from "./Contact";
+import Login from "./Login";
 import { useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Card, CTA, Field } from "../../components/common/ui";
 import { Code } from "../../components/public/Code";
 import { policies } from "../../config/content";
 import { Actions, Products } from "./Home";
-export function Practice({ register = false }: { register?: boolean }) {
+export function Practice() {
 	const [done, set] = useState(false);
 	return (
 		<Card>
@@ -17,20 +21,13 @@ export function Practice({ register = false }: { register?: boolean }) {
 				}}
 			>
 				Fictional examples only. Nothing is sent or saved.
-				{[
-					register ? "Sample business" : "Example topic",
-					register ? "Business type" : "Example request",
-				].map((label, i) => (
+				{["Example topic", "Example request"].map((label, i) => (
 					<Field key={label} label={label}>
 						<select required defaultValue="">
 							<option value="">Choose an example</option>
-							{(register
-								? i
-									? ["Retail", "Services"]
-									: ["Fern Studio", "Moon Loom"]
-								: i
-									? ["Explain a pending status", "Show a sample report"]
-									: ["Dashboard", "Integration", "Pricing", "Grievance"]
+							{(i
+								? ["Explain a pending status", "Show a sample report"]
+								: ["Dashboard", "Integration", "Pricing", "Grievance"]
 							).map((x) => (
 								<option key={x}>{x}</option>
 							))}
@@ -40,8 +37,7 @@ export function Practice({ register = false }: { register?: boolean }) {
 				<button type="submit">Validate example</button>
 				{done && (
 					<div role="status">
-						Example valid. No{" "}
-						{register ? "account created" : "request submitted"}.{" "}
+						Example valid. No request submitted.{" "}
 						<CTA to="/demo/merchant">View demo</CTA>
 					</div>
 				)}
@@ -60,6 +56,17 @@ export function Docs() {
 					from and to (inclusive UTC dates). Amounts are integer paise. Use a
 					transaction ID to retrieve its status.
 				</p>
+				<h3>Demo QR checkout</h3>
+				<p>
+					Send a GET request with integer paise (1 to 10000000), a DEMO-
+					reference with up to 20 uppercase letters or digits, and a Sandbox
+					profile. Encode the current origin plus data.path as the QR payload.
+					Invalid inputs return 400. Links are editable previews and provide no
+					proof of payment.
+				</p>
+				<pre>
+					/api/demo/checkout?amount=245000&amp;reference=DEMO-1042&amp;profile=Sandbox+A
+				</pre>
 				<a className="text-emerald-300" href="/openapi.json">
 					OpenAPI specification ↗
 				</a>
@@ -70,6 +77,7 @@ export function Docs() {
 }
 export default function Info() {
 	const key = useLocation().pathname.slice(1);
+	if (key === "terms") return <Terms />;
 	if (key === "products")
 		return (
 			<>
@@ -102,32 +110,11 @@ export default function Info() {
 					<CTA to="/demo/merchant">Explore sandbox</CTA>
 				</>
 			) : key === "login" ? (
-				<>
-					<h1>Sign in to the demo</h1>
-					<p>Choose a public view. No password or account needed.</p>
-					<div className="row flex-wrap">
-						<CTA to="/demo/merchant">Merchant demo</CTA>
-						<CTA secondary to="/demo/admin">
-							Admin demo
-						</CTA>
-					</div>
-				</>
+				<Login />
+			) : key === "contact" ? (
+				<Contact />
 			) : (
-				<div className="split">
-					<div>
-						<h1>
-							{key === "register" ? "Try registration" : "Contact and support"}
-						</h1>
-						<p>
-							Live onboarding and verified support channels are pending. Preview
-							the workflow with a sample scenario.
-						</p>
-						<CTA secondary to="/login">
-							Skip to demo
-						</CTA>
-					</div>
-					<Practice register={key === "register"} />
-				</div>
+				<Register />
 			)}
 		</section>
 	);

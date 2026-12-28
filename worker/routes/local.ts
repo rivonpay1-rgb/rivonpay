@@ -1,0 +1,222 @@
+import { termsVersion } from "../../src/config/version";
+import { verifier } from "../services/team";
+import { hash } from "bcryptjs";
+import {
+	access,
+	member,
+	startSession,
+	login,
+	logout,
+	type Environment,
+} from "../services/localAdmin";
+import { Hono } from "hono";
+import { z } from "zod";
+import { review } from "../repositories/review";
+export function createLocalRoutes() {
+	const local = new Hono<Environment>();
+	const fail = (error: string) => ({ demo: true, data: null, error });
+	local.use("*", async (c, next) => {
+		const url = new URL(c.req.url);
+		const hosted =
+			c.env.STAGE === "demo" &&
+			url.origin === "https://rivonpay-demo.rivonpay1.workers.dev";
+		const dev =
+			c.env.STAGE === "development" &&
+			["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+		if (!dev && !hosted) return c.json(fail("Not found"), 404);
+		if (hosted && (!c.env.TEAM_AUTH || !c.env.TEAM_LIMIT))
+			return c.json(fail("Team sign-in unavailable"), 503);
+		if (
+			hosted &&
+			c.req.method === "POST" &&
+			!(
+				await c.env.TEAM_LIMIT?.limit({
+					key: c.req.header("CF-Connecting-IP") ?? "unknown",
+				})
+			)?.success
+		)
+			return c.json(fail("Too many requests. Try again in a minute."), 429);
+		if (
+			c.req.method !== "GET" &&
+			(c.req.header("origin") !== url.origin ||
+				c.req.header("content-type") !== "application/json" ||
+				Number(c.req.header("content-length") || 0) > 2048)
+		)
+			return c.json(fail("Invalid local request"), 403);
+		c.header("Cache-Control", "no-store");
+		await next();
+	});
+	local.post("/login", login);
+	local.post("/logout", logout);
+	local.get("/session", async (c) => {
+		const id = await member(c),
+			repo = review(c.env.DB);
+		return c.json({
+			authenticated: !!(await access(c)),
+			application: id ? await repo.status(id) : null,
+			telegram: (await repo.contact())?.telegram ?? "",
+		});
+	});
+	const key = z.number().int().positive();
+	const roleCommand = z.discriminatedUnion("action", [
+		z.strictObject({ action: z.literal("grant"), id: key }),
+		z.strictObject({ action: z.literal("revoke"), id: key, grantId: z.uuid() }),
+	]);
+	local.post("/roles", async (c) => {
+		if ((await access(c)) !== "owner")
+			return c.json(
+				fail("Only the original administrator may manage roles."),
+				403,
+			);
+		const parsed = roleCommand.safeParse(await c.req.json().catch(() => null));
+		if (!parsed.success) return c.json(fail("Invalid role change."), 400);
+		const a = parsed.data,
+			repo = review(c.env.DB);
+		if (a.action === "grant") {
+			const password = (await repo.hasLogin(a.id))
+				? undefined
+				: crypto.randomUUID();
+			const saved = await repo.grant(
+				a.id,
+				password ? await hash(password, 12) : "",
+			);
+			if (saved)
+				return c.json({ demo: true, data: { id: saved.id, password } });
+		} else if (await repo.revoke(a.id, a.grantId))
+			return c.json({ demo: true, data: { id: a.id } });
+		return c.json(
+			fail("Access could not be changed. Refresh and check approval and role."),
+			409,
+		);
+	});
+	const command = z.discriminatedUnion("action", [
+		z.strictObject({
+			action: z.literal("apply"),
+			terms: z.literal(termsVersion),
+			website: z
+				.string()
+				.max(255)
+				.refine((value) => {
+					try {
+						const u = new URL(value);
+						return (
+							u.protocol === "https:" &&
+							u.hostname.includes(".") &&
+							!u.password &&
+							!u.username &&
+							!u.search &&
+							!u.hash &&
+							!u.port &&
+							u.pathname === "/"
+						);
+					} catch {
+						return false;
+					}
+				})
+				.transform((value) => new URL(value).origin),
+			password: z
+				.string()
+				.min(10)
+				.max(72)
+				.refine(
+					(v) =>
+						v.trim().length >= 10 && new TextEncoder().encode(v).length <= 72,
+				),
+			company: z
+				.string()
+				.trim()
+				.regex(/^Demo [A-Za-z0-9 ]{2,40}$/),
+			email: z.string().regex(/^[a-z0-9._-]{2,32}@demo[.]example$/),
+			telegram: z.string().regex(/^@demo_[a-zA-Z0-9_]{2,26}$/),
+			category: z.enum(["Retail", "Services", "Software", "Other"]),
+		}),
+		z.strictObject({
+			action: z.literal("telegram"),
+			handle: z.string().regex(/^@[A-Za-z][A-Za-z0-9_]{2,31}$/),
+		}),
+		z.strictObject({ action: z.literal("approve"), id: key }),
+		z.strictObject({
+			action: z.literal("decline"),
+			id: key,
+			reason: z.enum([
+				"Missing information",
+				"Duplicate business",
+				"Unsupported category",
+			]),
+		}),
+		z.strictObject({
+			action: z.literal("add"),
+			label: z
+				.string()
+				.trim()
+				.regex(/^Sandbox [A-Za-z0-9 ]{1,24}$/),
+		}),
+		z.strictObject({ action: z.literal("activate"), id: key }),
+	]);
+	local.get("/review", async (c) => {
+		const role = await access(c);
+		if (!role) return c.json(fail("Sign in as administrator"), 401);
+		const repo = review(c.env.DB);
+		return c.json({
+			demo: true,
+			data: {
+				owner: role === "owner",
+				supportTelegram: (await repo.contact())?.telegram ?? "",
+				applications: await repo.applications(),
+				profiles: await repo.profiles(),
+			},
+		});
+	});
+	local.post("/review", async (c) => {
+		const parsed = command.safeParse(await c.req.json().catch(() => null));
+		if (!parsed.success)
+			return c.json(fail("Check the sample format and try again."), 400);
+		const a = parsed.data,
+			repo = review(c.env.DB);
+		if (
+			a.action === "apply" &&
+			c.env.STAGE === "demo" &&
+			!/^[a-f0-9]{64}$/.test(a.password)
+		)
+			return c.json(fail("Invalid sandbox credential."), 400);
+		if (a.action !== "apply" && !(await access(c)))
+			return c.json(fail("Sign in as administrator"), 401);
+		if (a.action === "telegram" && (await access(c)) !== "owner")
+			return c.json(fail("Owner access required."), 403);
+		const data =
+			a.action === "telegram"
+				? await repo.setContact(a.handle)
+				: a.action === "apply"
+					? await repo.register({
+							...a,
+							loginHash:
+								c.env.STAGE === "demo"
+									? await verifier(c, a.email, a.password)
+									: await hash(a.password, 12),
+						})
+					: a.action === "add"
+						? await repo.add(a.label)
+						: a.action === "activate"
+							? await repo.activate(a.id)
+							: await repo.decide(
+									a.id,
+									a.action === "approve" ? "approved" : "declined",
+									a.action === "approve" ? "" : a.reason,
+								);
+		if (!data)
+			return c.json(
+				fail(
+					a.action === "apply"
+						? "Email or Telegram already used, or the demo queue is full."
+						: a.action === "add"
+							? "Choose a unique profile name. Maximum 20 profiles."
+							: "Record unavailable or already reviewed. Refresh the list.",
+				),
+				409,
+			);
+		if (a.action === "apply") await startSession(c, null, Number(data.id));
+		return c.json({ demo: true, data });
+	});
+
+	return local;
+}

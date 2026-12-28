@@ -22,6 +22,12 @@ export type Summary = {
 	merchants: number;
 	active: number;
 	revenue: number;
-	trend: { day: string; volume: number }[];
+	trend: {
+		day: string;
+		successful: number;
+		failed: number;
+		pending: number;
+		volume: number;
+	}[];
 };
 export type Result<T> = { data: T; total: number };

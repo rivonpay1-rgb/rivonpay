@@ -835,6 +835,64 @@
           }
         }
       }
+    },
+    "/api/demo/checkout": {
+      "get": {
+        "summary": "Generate a simulated checkout path for a QR. No payment is collected.",
+        "parameters": [
+          {
+            "name": "amount",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000000,
+              "description": "INR paise"
+            },
+            "in": "query",
+            "required": true
+          },
+          {
+            "name": "reference",
+            "schema": {
+              "type": "string",
+              "pattern": "^DEMO-[A-Z0-9]{1,20}$"
+            },
+            "in": "query",
+            "required": true
+          },
+          {
+            "name": "profile",
+            "schema": {
+              "type": "string",
+              "pattern": "^Sandbox [A-Za-z0-9 ]{1,24}$"
+            },
+            "in": "query",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Encode origin plus data.path as QR text",
+            "content": {
+              "application/json": {
+                "example": {
+                  "demo": true,
+                  "data": {
+                    "amount": 245000,
+                    "currency": "INR",
+                    "profile": "Sandbox A",
+                    "reference": "DEMO-1042",
+                    "path": "/checkout?amount=245000&profile=Sandbox+A&reference=DEMO-1042"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid demo parameters"
+          }
+        }
+      }
     }
   }
 }

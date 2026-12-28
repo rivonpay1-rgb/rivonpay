@@ -1,3 +1,4 @@
+import Transactions from "../../components/charts/Transactions";
 import { useState } from "react";
 import { Overview } from "../../components/merchant/Overview";
 import { Card, money } from "../../components/common/ui";
@@ -91,6 +92,9 @@ export default function Workspace({
 				<p>Choose a valid range within 366 days.</p>
 			) : (
 				<>
+					{page === "transactions" && (
+						<Transactions role={role} dates={dates} />
+					)}
 					{(page === "overview" || reports) && (
 						<Overview role={role} dates={dates} metrics={admin ?? merchant} />
 					)}

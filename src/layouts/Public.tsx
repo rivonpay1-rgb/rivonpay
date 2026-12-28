@@ -8,7 +8,7 @@ export const links = {
 	"/pricing": "Pricing",
 	"/developers": "Developers",
 	"/about": "About Us",
-	"/contact": "Contact and support",
+	"/contact": "Contact us",
 	"/privacy": "Privacy policy",
 	"/terms": "Terms and conditions",
 	"/refund-policy": "Refund policy",
@@ -34,7 +34,7 @@ export default function Public() {
 					</button>
 					<nav className={open ? "open" : ""}>
 						{Object.entries(links)
-							.slice(0, 5)
+							.slice(0, 6)
 							.map(([to, name]) => (
 								<NavLink key={to} to={to} onClick={() => set(false)}>
 									{name}
@@ -70,8 +70,8 @@ export default function Public() {
 						</div>
 					))}
 					<small className="md:col-span-3">
-						Sandbox only · Merchant onboarding, policies and grievance contact
-						pending finalization.
+						Sandbox only · Live onboarding, commercial terms and grievance
+						contact pending finalization.
 					</small>
 				</div>
 			</footer>

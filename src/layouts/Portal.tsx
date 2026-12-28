@@ -1,5 +1,8 @@
+import { editable } from "../services/review";
+import { useState, useEffect } from "react";
 import { Link, NavLink, Navigate, useParams } from "react-router-dom";
 import {
+	ShieldCheck,
 	LayoutDashboard,
 	ArrowLeftRight,
 	Wallet,
@@ -8,26 +11,42 @@ import {
 	Code2,
 	Settings,
 	Headphones,
-	Store,
+	Users,
+	Contact,
 } from "lucide-react";
 import { Logo, Status } from "../components/common/ui";
 import Workspace from "../pages/merchant/Workspace";
-import Admin from "../pages/admin/Admin";
+import Admin, { reports } from "../pages/admin/Admin";
 import "../styles/portal.css";
 export default function Portal() {
 	const { role, page = "overview" } = useParams(),
 		admin = role === "admin";
+	const [waiting, redirect] = useState(false);
+	const [signed, set] = useState<boolean | null>(editable ? null : false);
+	useEffect(() => {
+		if (!editable) return;
+		const check = async () => {
+			try {
+				const res = await fetch("/api/local/session");
+				const data = (await res.json()) as {
+					authenticated: boolean;
+					application?: { status: string };
+				};
+				redirect(!!data.application && data.application.status !== "approved");
+				set(data.authenticated);
+			} catch {
+				set(false);
+			}
+		};
+		check();
+		const timer = setInterval(check, 5000);
+		return () => clearInterval(timer);
+	}, []);
+	if (waiting) return <Navigate to="/registration-status" replace />;
+	if (signed === null) return <p role="status">Opening dashboard…</p>;
+	if (admin && !signed) return <Navigate to="/demo/merchant" replace />;
 	const names = admin
-		? [
-				"Overview",
-				"Merchants",
-				"Transactions",
-				"Settlements",
-				"Refunds",
-				"Revenue Reports",
-				"Support",
-				"Settings",
-			]
+		? ["Summary", "Users Tool", "Account Details", "API Management"]
 		: [
 				"Overview",
 				"Transactions",
@@ -38,17 +57,22 @@ export default function Portal() {
 				"Settings",
 				"Support",
 			];
-	const icons = [
-		LayoutDashboard,
-		...(admin ? [Store] : []),
-		ArrowLeftRight,
-		Wallet,
-		RotateCcw,
-		ChartColumn,
-		...(admin ? [Headphones, Settings] : [Code2, Settings, Headphones]),
-	];
-	const paths = names.map((s) => s.toLowerCase().replace(" ", "-"));
-	if (!paths.includes(page) || (!admin && role !== "merchant"))
+	const icons = admin
+		? [LayoutDashboard, Users, Contact, Code2]
+		: [
+				LayoutDashboard,
+				ArrowLeftRight,
+				Wallet,
+				RotateCcw,
+				ChartColumn,
+				Code2,
+				Settings,
+				Headphones,
+			];
+	const current = admin && page === "overview" ? "summary" : page;
+	const titles = admin ? [...names, ...reports] : names;
+	const paths = titles.map((x) => x.toLowerCase().replace(" ", "-"));
+	if (!paths.includes(current) || (!admin && role !== "merchant"))
 		return <Navigate to="/login" replace />;
 	return (
 		<div className="portal">
@@ -60,7 +84,7 @@ export default function Portal() {
 						return (
 							<NavLink
 								key={name}
-								className={page === paths[i] ? "row active" : "row"}
+								className={current === paths[i] ? "row active" : "row"}
 								to={`/demo/${role}/${paths[i]}`}
 							>
 								<Icon size={18} />
@@ -68,21 +92,49 @@ export default function Portal() {
 							</NavLink>
 						);
 					})}
+					{signed && !admin && (
+						<Link className="row" to="/demo/admin">
+							<ShieldCheck size={18} />
+							Admin Console
+						</Link>
+					)}
 				</div>
 			</aside>
 			<main>
 				<div className="row flex-wrap">
 					<Status value="Demo / Sandbox" />
+					{admin && (
+						<Link className="text-emerald-300" to="/demo/merchant">
+							← Dashboard
+						</Link>
+					)}
 					<small>
-						{admin ? "Admin · All stores" : "Merchant · Fern Studio"} · Read
-						only
+						{admin ? "Admin · All stores" : "Merchant · Fern Studio"} ·{" "}
+						{signed ? "Signed in" : "Read only"}
 					</small>
-					<Link className="ml-auto text-sm text-emerald-300" to="/login">
-						Switch view
-					</Link>
+					{editable ? (
+						<button
+							type="button"
+							className="ml-auto"
+							onClick={async () => {
+								const res = await fetch("/api/local/logout", {
+									method: "POST",
+									headers: { "Content-Type": "application/json" },
+									body: "{}",
+								});
+								if (res.ok) location.replace("/login");
+							}}
+						>
+							Sign out
+						</button>
+					) : (
+						<Link className="ml-auto text-sm text-emerald-300" to="/login">
+							Sign out
+						</Link>
+					)}
 				</div>
-				<h1>{names[paths.indexOf(page)]}</h1>
-				{admin ? <Admin page={page} /> : <Workspace page={page} />}
+				<h1>{titles[paths.indexOf(current)]}</h1>
+				{admin ? <Admin page={current} /> : <Workspace page={page} />}
 			</main>
 		</div>
 	);

@@ -94,7 +94,7 @@ FROM demo_transactions t JOIN demo_merchants m ON t.merchant_id=m.id`),
 					"SELECT coalesce(sum(amount) FILTER(WHERE status='settled'),0) settled,coalesce(sum(amount) FILTER(WHERE status='pending'),0) waiting FROM demo_settlements t",
 				),
 				statement(
-					"SELECT date(created_at) day,sum(amount) volume FROM demo_transactions t",
+					"SELECT date(created_at) day,sum(amount) volume,sum(status='successful') successful,sum(status='failed') failed,sum(status='pending') pending FROM demo_transactions t",
 					" GROUP BY day ORDER BY day DESC LIMIT 366",
 				),
 				db.prepare(

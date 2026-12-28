@@ -1,3 +1,5 @@
+import RegistrationStatus from "./pages/public/RegistrationStatus";
+import Checkout from "./pages/public/Checkout";
 import { lazy, Suspense, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -13,13 +15,16 @@ import Info from "./pages/public/Info";
 import "@fontsource-variable/inter/index.css";
 import "./styles/base.css";
 import "./styles/public.css";
+import "./styles/onboarding.css";
 const Portal = lazy(() => import("./layouts/Portal"));
 function App() {
 	const { pathname } = useLocation();
 	useEffect(() => {
 		document.title =
 			(links[pathname as keyof typeof links] ??
-				pathname.split("/").slice(2).join(" · ").replaceAll("-", " ")) +
+				(pathname === "/registration-status"
+					? "Application status"
+					: pathname.split("/").slice(2).join(" · ").replaceAll("-", " "))) +
 			" | RivonPay";
 		window.scrollTo(0, 0);
 	}, [pathname]);
@@ -27,6 +32,15 @@ function App() {
 		<Suspense fallback={<p>Loading sandbox…</p>}>
 			<Routes>
 				<Route element={<Public />}>
+					<Route path="/registration-status" element={<RegistrationStatus />} />
+					<Route
+						path="/checkout"
+						element={
+							<section className="wrap inner">
+								<Checkout key={location.search} />
+							</section>
+						}
+					/>
 					<Route index element={<Home />} />
 					{Object.keys(links)
 						.slice(1)

@@ -61,7 +61,7 @@ export function Demo() {
 					{i === 3 ? (
 						<>
 							<small>Total collections</small>
-							<strong>₹1,84,250</strong>
+							<strong>$8,425.00</strong>
 							<Trend />
 						</>
 					) : (
@@ -74,11 +74,11 @@ export function Demo() {
 									[
 										"Fern Studio · Order #1042",
 										"Payment confirmed",
-										"Transaction RP-1042",
+										"Transaction US-1042",
 									][i]
 								}
 							</small>
-							<strong>₹2,450.00</strong>
+							<strong>$49.00</strong>
 							{i === 0 ? (
 								<button
 									type="button"
@@ -98,7 +98,7 @@ export function Demo() {
 				</div>
 				<div className="row justify-center text-xs text-slate-400">
 					<ShieldCheck size={16} />
-					Sandbox · No funds move
+					USD demo · No funds move
 				</div>
 			</div>
 			<div className="row mt-6 justify-center">

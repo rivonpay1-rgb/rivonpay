@@ -57,3 +57,14 @@
 - worker/services/filters.ts
 - worker/validation/query.ts
 - wrangler.jsonc
+7. Local sandbox update. Contact form with review and editing, temporary fictional sign-in, eight merchant options and four admin options (Summary, Users Tool, Account Details, API Management). Public read-only routes retained. No real authentication, submissions or remote changes.
+
+8. Local application review with Telegram, accounts and active QR profiles. Added transaction plots, illustrative gross profit and simulated checkout with OpenAPI. Verified both review outcomes and profile switching locally. Hosted release unchanged.
+9. Local admin sign-in via ignored development bindings. Local review reads and decisions require a server session. Hosted sandbox remains separate.
+10. Unified login and merchant landing page. Admin Console appears only for authenticated local administrators. Browser tests use simulated session responses for privileged UI coverage. Six test groups, typecheck, lint and build passed.
+
+11. Local owner-only role management for approved applications. Verified grant, separate login and revocation in isolated browser contexts against the local routes with in-memory SQLite.
+
+12. Local self-selected sandbox passwords, approval status page and owner-managed support Telegram. Existing accounts retained.
+
+13. Public team sandbox release. Website and terms acceptance, shared D1 sessions, hosted sign-in, USD homepage examples, animated order tour and fraud prevention. Supersedes earlier local-only release notes.

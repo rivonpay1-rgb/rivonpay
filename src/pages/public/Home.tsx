@@ -1,3 +1,5 @@
+import Walkthrough from "../../components/public/Walkthrough";
+import "../../styles/tour.css";
 import {
 	ArrowRight,
 	Code2,
@@ -66,7 +68,7 @@ const faq = [
 	],
 	[
 		"How do merchants get started?",
-		"Choose Get Started to rehearse registration with a sample store. Live onboarding is pending.",
+		"Choose Get Started, provide a website and test profile, then follow the review status. Approval is for testing only.",
 	],
 	[
 		"How does API integration work?",
@@ -74,7 +76,7 @@ const faq = [
 	],
 	[
 		"What is sandbox mode?",
-		"A read-only environment with simulated records and no movement of money.",
+		"Team registrations are saved for review. All payments, amounts and settlement records are fictional.",
 	],
 	[
 		"How are payment statuses verified?",
@@ -115,6 +117,7 @@ export default function Home() {
 				</section>
 			</div>
 			<Products />
+			<Walkthrough />
 			<section className="wrap">
 				<h2>How it works</h2>
 				<div className="flow grid gap-6 md:grid-cols-5">
@@ -149,14 +152,14 @@ export default function Home() {
 				</div>
 				<Card>
 					<Status value="Demo" />
-					<h3 className="my-4">Total collections · ₹1,84,250</h3>
+					<h3 className="my-4">Total collections · $8,425.00</h3>
 					<Trend />
 					<p>86 successful · 4 pending · Settlement pending</p>Recent
 					transactions
 					<small className="block">
-						RP-1042 · ₹2,450 · Successful
+						US-1042 · $49.00 · Successful
 						<br />
-						RP-1041 · ₹890 · Pending
+						US-1041 · $18.00 · Pending
 					</small>
 				</Card>
 			</section>

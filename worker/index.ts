@@ -1,14 +1,32 @@
+import { checkout } from "./routes/checkout";
+import { createLocalRoutes } from "./routes/local";
 import { Hono } from "hono";
 import { secureHeaders } from "hono/secure-headers";
 import { repository } from "./repositories/demo";
 import { features } from "./providers/payment";
 import { id, merchants, query, summary } from "./validation/query";
 import { validFilters } from "./services/filters";
-const app = new Hono<{ Bindings: { DB: D1Database } }>();
+const app = new Hono<{ Bindings: { DB: D1Database; STAGE: string } }>();
 app.use("*", secureHeaders());
+app.route("/api/local", createLocalRoutes());
 const failure = (error: string) => ({ demo: true, data: null, error });
 app.onError((_, c) => c.json(failure("Sandbox unavailable"), 500));
 app.notFound((c) => c.json(failure("Not found"), 404));
+app.get("/api/demo/checkout", (c) => {
+	const input = checkout.safeParse(c.req.query());
+	if (!input.success) return c.json(failure("Invalid demo checkout"), 400);
+	const data = input.data;
+	return c.json({
+		demo: true,
+		data: {
+			...data,
+			currency: "INR",
+			path:
+				"/checkout?" +
+				new URLSearchParams({ ...data, amount: String(data.amount) }),
+		},
+	});
+});
 app.get("/api/health", (c) =>
 	c.json({ demo: features.demo, data: { status: "ok" } }),
 );

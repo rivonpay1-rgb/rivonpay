@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS demo_admin_access (
+ application_id INTEGER PRIMARY KEY REFERENCES demo_applications(id) ON DELETE CASCADE,
+ grant_id TEXT UNIQUE NOT NULL,
+ password_hash TEXT NOT NULL,
+ granted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+) STRICT;

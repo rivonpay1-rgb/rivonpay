@@ -1,8 +1,10 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "rivonpay",
+  "name": "rivonpay-demo",
   "main": "worker/index.ts",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "compatibility_date": "2026-06-01",
   "assets": {
     "not_found_handling": "single-page-application",
@@ -22,7 +24,7 @@
   ],
   "env": {
     "demo": {
-      "name": "rivonpay",
+      "name": "rivonpay-demo",
       "vars": {
         "STAGE": "demo"
       },
@@ -32,6 +34,16 @@
           "database_name": "rivonpay-demo",
           "database_id": "56b780a4-1665-4772-a115-4e288f662d48",
           "migrations_dir": "database/migrations"
+        }
+      ],
+      "ratelimits": [
+        {
+          "name": "TEAM_LIMIT",
+          "namespace_id": "1095",
+          "simple": {
+            "limit": 30,
+            "period": 60
+          }
         }
       ]
     }

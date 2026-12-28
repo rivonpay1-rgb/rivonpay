@@ -1,3 +1,4 @@
+import Profit from "../admin/Profit";
 import { useDemo } from "../../hooks/useDemo";
 import { Analytics } from "../charts/Analytics";
 import { Card, Notice } from "../common/ui";
@@ -25,6 +26,7 @@ export function Overview({
 					</Card>
 				))}
 			</div>
+			{role === "admin" && <Profit data={result.data} />}
 			{result.data.trend.length ? (
 				<Analytics data={result.data} />
 			) : (
