@@ -1,1 +1,1 @@
-export const termsVersion = "sandbox-v1";
+export const termsVersion = "sandbox-v2";

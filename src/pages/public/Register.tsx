@@ -17,7 +17,6 @@ export default function Register() {
 	const [error, report] = useState(""),
 		[shown, toggle] = useState(false),
 		[busy, wait] = useState(false);
-	const [tag] = useState(() => crypto.randomUUID().slice(0, 8));
 	return (
 		<div className="onboard">
 			<div>
@@ -61,6 +60,7 @@ export default function Register() {
 							"Use at least 10 characters and no more than 72 bytes.",
 						);
 					values.delete("confirm");
+					values.set("email", String(values.get("email")).trim().toLowerCase());
 					wait(true);
 					try {
 						values.set(
@@ -80,14 +80,18 @@ export default function Register() {
 					<Building2 />
 					Business details
 				</h3>
-				<small>Keep the sample formats and use fictional details only.</small>
+				<small>
+					Enter your business details for admin review. Payments remain
+					simulated.
+				</small>
 				<div className="grid gap-4 sm:grid-cols-2">
 					<Field label="Business name">
 						<input
 							name="company"
 							required
-							pattern="Demo [A-Za-z0-9 ]{2,40}"
-							defaultValue={`Demo Studio ${tag}`}
+							maxLength={120}
+							autoComplete="organization"
+							placeholder="Your business name"
 						/>
 					</Field>
 					<Field label="Business type">
@@ -101,18 +105,18 @@ export default function Register() {
 					<div className="sm:col-span-2">
 						<Field label="Website where you plan to integrate RivonPay">
 							<input
-								type="url"
+								type="text"
+								inputMode="url"
+								autoComplete="url"
 								name="website"
 								required
 								maxLength={255}
-								placeholder="https://store.example"
-								pattern="https://[^/?#@]+/?"
-								title="Enter your HTTPS site address without a path or query"
+								placeholder="yourbusiness.com"
 							/>
 						</Field>
 						<small>
-							Enter only the HTTPS domain you control or a fictional test site.
-							No credentials or private links.
+							Enter your business domain or HTTPS website address. No
+							credentials or private links.
 						</small>
 					</div>
 					<Field label="Business email">
@@ -120,15 +124,18 @@ export default function Register() {
 							name="email"
 							type="email"
 							required
-							defaultValue={`${tag}@demo.example`}
+							autoComplete="email"
+							maxLength={254}
+							placeholder="you@yourbusiness.com"
 						/>
 					</Field>
 					<Field label="Telegram username">
 						<input
 							name="telegram"
 							required
-							pattern="@demo_[a-zA-Z0-9_]{2,26}"
-							defaultValue={`@demo_${tag}`}
+							pattern="@?[A-Za-z0-9_]{3,32}"
+							title="Enter a Telegram username with or without @."
+							placeholder="@yourusername"
 						/>
 					</Field>
 				</div>
@@ -167,7 +174,8 @@ export default function Register() {
 				</div>
 				<small>
 					<ShieldCheck className="inline mr-2" size={16} />
-					Use a unique sandbox password. Never reuse a real password.
+					Use a unique password for this test account. Do not enter bank or
+					payment credentials.
 				</small>
 				<label className="flex gap-3 items-start">
 					<input

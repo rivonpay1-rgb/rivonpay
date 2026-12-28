@@ -12,7 +12,7 @@ const clauses = [
 	],
 	[
 		"Applications and websites",
-		"Use fictional business details and a dedicated test password. Submit a site you control or a fictional test domain. Do not impersonate another business, misrepresent site ownership or test someone else’s systems without permission. Approval gives sandbox access only. Live processing requires separate provider authorization, verification and commercial terms.",
+		"Provide business details you are authorized to share and use a unique password. Submit your business website or a test domain you control. Do not impersonate another business, misrepresent site ownership or test someone else’s systems without permission. Approval gives sandbox access only. Live processing requires separate provider authorization, verification and commercial terms.",
 	],
 	[
 		"Fraud and prohibited use",
@@ -32,7 +32,7 @@ const clauses = [
 	],
 	[
 		"Data and privacy",
-		"The sandbox stores the submitted test profile, website, Telegram alias, password verifier, agreement version and acceptance time, application decisions and session records. Administrators can review applications. Demo financial records are shared examples. Do not upload customer data, identity documents, live API keys or bank credentials. See the privacy notice for storage and support details.",
+		"The sandbox stores the business name, business type, website, email address, Telegram username, password verifier, agreement version and acceptance time, application decisions and session records. Administrators can review applications. Demo financial records are shared examples. Do not upload customer data, identity documents, live API keys or bank credentials. See the privacy notice for storage and support details.",
 	],
 	[
 		"API and platform use",

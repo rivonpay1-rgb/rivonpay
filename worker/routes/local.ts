@@ -1,5 +1,5 @@
 import { termsVersion } from "../../src/config/version";
-import { verifier } from "../services/team";
+import { settings, verifier } from "../services/team";
 import { hash } from "bcryptjs";
 import {
 	access,
@@ -95,25 +95,32 @@ export function createLocalRoutes() {
 			terms: z.literal(termsVersion),
 			website: z
 				.string()
+				.trim()
 				.max(255)
+				.transform((value) =>
+					/^[a-z]+:\/\//i.test(value) ? value : `https://${value}`,
+				)
 				.refine((value) => {
 					try {
-						const u = new URL(value);
+						const url = new URL(value);
 						return (
-							u.protocol === "https:" &&
-							u.hostname.includes(".") &&
-							!u.password &&
-							!u.username &&
-							!u.search &&
-							!u.hash &&
-							!u.port &&
-							u.pathname === "/"
+							url.protocol === "https:" &&
+							url.hostname.includes(".") &&
+							z.regexes.domain.test(url.hostname) &&
+							!url.port &&
+							!url.username &&
+							!url.password &&
+							!/[?#\s\\]/.test(value) &&
+							url.href.length <= 256
 						);
 					} catch {
 						return false;
 					}
 				})
-				.transform((value) => new URL(value).origin),
+				.transform((value) => {
+					const site = new URL(value);
+					return site.pathname === "/" ? site.origin : site.href;
+				}),
 			password: z
 				.string()
 				.min(10)
@@ -125,9 +132,20 @@ export function createLocalRoutes() {
 			company: z
 				.string()
 				.trim()
-				.regex(/^Demo [A-Za-z0-9 ]{2,40}$/),
-			email: z.string().regex(/^[a-z0-9._-]{2,32}@demo[.]example$/),
-			telegram: z.string().regex(/^@demo_[a-zA-Z0-9_]{2,26}$/),
+				.min(1)
+				.max(120)
+				.regex(/[\p{L}\p{N}]/u)
+				.refine((value) => !/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(value)),
+			email: z
+				.string()
+				.trim()
+				.toLowerCase()
+				.pipe(z.email({ pattern: z.regexes.html5Email }).max(254)),
+			telegram: z
+				.string()
+				.trim()
+				.regex(/^@?[A-Za-z0-9_]{3,32}$/)
+				.transform((v) => (v.startsWith("@") ? v : `@${v}`)),
 			category: z.enum(["Retail", "Services", "Software", "Other"]),
 		}),
 		z.strictObject({
@@ -170,7 +188,24 @@ export function createLocalRoutes() {
 	local.post("/review", async (c) => {
 		const parsed = command.safeParse(await c.req.json().catch(() => null));
 		if (!parsed.success)
-			return c.json(fail("Check the sample format and try again."), 400);
+			return c.json(
+				fail(
+					(
+						{
+							company: "Enter a valid business name.",
+							website:
+								"Enter a valid domain or HTTPS address without credentials, a query or a fragment.",
+							email: "Enter a valid email address.",
+							telegram:
+								"Enter a Telegram username with letters, digits or underscores.",
+							terms:
+								"Review and accept the current terms. Refresh the page if needed.",
+						} as Record<string, string>
+					)[String(parsed.error.issues[0].path[0])] ??
+						"Check your details and try again.",
+				),
+				400,
+			);
 		const a = parsed.data,
 			repo = review(c.env.DB);
 		if (
@@ -179,6 +214,21 @@ export function createLocalRoutes() {
 			!/^[a-f0-9]{64}$/.test(a.password)
 		)
 			return c.json(fail("Invalid sandbox credential."), 400);
+		if (
+			a.action === "apply" &&
+			[
+				c.env.STAGE === "demo"
+					? settings(c).email
+					: c.env.LOCAL_ADMIN_EMAIL?.toLowerCase(),
+				"merchant@fern.example",
+			].includes(a.email)
+		)
+			return c.json(
+				fail(
+					"These details are unavailable. Try signing in or contact your team administrator.",
+				),
+				409,
+			);
 		if (a.action !== "apply" && !(await access(c)))
 			return c.json(fail("Sign in as administrator"), 401);
 		if (a.action === "telegram" && (await access(c)) !== "owner")

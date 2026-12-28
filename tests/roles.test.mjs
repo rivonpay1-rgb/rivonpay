@@ -98,7 +98,10 @@ test("owner can grant and revoke a separate approved user's admin session", asyn
 			);
 		await user.goto(`${base}/register`);
 		await user.screenshot({ path: "docs/register.png", fullPage: true });
-		const email = await user.getByLabel("Business email").inputValue();
+		const email = "owner+review@example.org";
+		await user.getByLabel("Business name").fill("Luna & Co. Pvt. Ltd.");
+		await user.getByLabel("Business email").fill(email);
+		await user.getByLabel("Telegram username").fill("Luna_Team");
 		await user.locator("input[name=website]").fill("https://store.example");
 		await user.locator("input[name=terms]").check();
 		const credentials = { email, password: crypto.randomUUID() };
@@ -197,15 +200,23 @@ test("hosted sandbox validates consent, site, session persistence and access", a
 		);
 	const payload = {
 		action: "apply",
-		email: "test@demo.example",
-		telegram: "@demo_test",
+		email: "team+sales@example.org",
+		telegram: "team_store",
 		category: "Retail",
-		company: "Demo Shop",
+		company: "परीक्षण & Co.",
 		password: "a".repeat(64),
-		website: "https://store.example",
+		website: "store.example/checkout",
 	};
 	assert.equal((await call("/review", payload)).status, 400);
-	payload.terms = "sandbox-v1";
+	payload.terms = "sandbox-v2";
+	for (const bad of [
+		{ email: "TEAM@owner.example" },
+		{ telegram: "bad/name" },
+		{ website: "http://store.example" },
+		{ company: "   " },
+		{ terms: "sandbox-v1" },
+	])
+		assert.ok((await call("/review", { ...payload, ...bad })).status >= 400);
 	assert.equal(
 		(
 			await call("/review", {
@@ -235,7 +246,8 @@ test("hosted sandbox validates consent, site, session persistence and access", a
 	const row = db.prepare("select * from demo_applications").get();
 	assert.ok(
 		row.accepted_at &&
-			row.website === payload.website &&
+			row.website === "https://store.example/checkout" &&
+			row.telegram === "@team_store" &&
 			row.terms_version === payload.terms,
 	);
 	db.close();

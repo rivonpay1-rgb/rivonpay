@@ -32,6 +32,7 @@ export default function Login() {
 						e.preventDefault();
 						const form = e.currentTarget;
 						const credentials = Object.fromEntries(new FormData(form));
+						credentials.email = String(credentials.email).trim().toLowerCase();
 						const sample =
 							String(credentials.email).trim().toLowerCase() === email;
 						if (sample ? credentials.password !== password : !editable) {

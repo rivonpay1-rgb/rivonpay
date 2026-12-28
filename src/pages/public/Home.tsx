@@ -68,7 +68,7 @@ const faq = [
 	],
 	[
 		"How do merchants get started?",
-		"Choose Get Started, provide a website and test profile, then follow the review status. Approval is for testing only.",
+		"Choose Get Started, provide your business details and website, then follow the review status. Approval is for testing only.",
 	],
 	[
 		"How does API integration work?",

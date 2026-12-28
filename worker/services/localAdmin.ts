@@ -24,7 +24,7 @@ const sessions = new Map<
 let failures = 0,
 	reset = 0;
 const input = z.strictObject({
-	email: z.email().max(254),
+	email: z.email({ pattern: z.regexes.html5Email }).max(254),
 	password: z
 		.string()
 		.min(1)

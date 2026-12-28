@@ -68,3 +68,4 @@
 12. Local self-selected sandbox passwords, approval status page and owner-managed support Telegram. Existing accounts retained.
 
 13. Public team sandbox release. Website and terms acceptance, shared D1 sessions, hosted sign-in, USD homepage examples, animated order tour and fraud prevention. Supersedes earlier local-only release notes.
+14. Team registration accepts business contact details and website paths with versioned consent. Financial data and payment workflows remain simulated. All eight test groups, lint, typecheck and build passed.
