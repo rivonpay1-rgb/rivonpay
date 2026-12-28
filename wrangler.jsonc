@@ -29,6 +29,7 @@
         {
           "binding": "DB",
           "database_name": "rivonpay-demo",
+          "database_id": "56b780a4-1665-4772-a115-4e288f662d48",
           "migrations_dir": "database/migrations"
         }
       ]
