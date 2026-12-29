@@ -26,7 +26,7 @@ X-Api-Secret: &lt;your sandbox secret&gt;</pre>
 <p><b>Required</b> · A merchant-unique order_no (3–20 letters A–Z or a–z, digits, hyphens or underscores), amount as an INR decimal string (0.01–100000.00, at most two decimal places), and customer_name (1–80 characters).</p>
 <p><b>Optional</b> · customer_email, customer_mobile (7–15 digits with optional leading +), udf_1, udf_2 and udf_3 (1–80 characters each). Email and udf_1 identify customers for pending limits. Do not rely on custom fields being returned.</p>`,
 		`<h1>Confirm a payment</h1>
-<p>Save <b>data.order_id</b> with your order number. Open <b>data.payment_page</b> for checkout or <b>data.qr_url</b> for the page displaying the QR. The QR opens a simulation. There is no live UPI link. Pending orders expire after 20 minutes.</p>
+<p>Save <b>data.order_id</b> with your order number. Open <b>data.payment_page</b> for checkout or <b>data.qr_url</b> for the page displaying the QR. The QR opens a simulation. There is no live UPI link. Default expiry is 20 minutes. Optional <b>mode: &quot;random_qr&quot;</b> adds 1–98 paise to requested_amount for 10 minutes. Check amount and expires_at. Simulated success returns simulation_ref on check. Retry later on 429.</p>
 <h2>03 &nbsp; Check from your server</h2>
 <pre>POST /api/v1/order/check
 

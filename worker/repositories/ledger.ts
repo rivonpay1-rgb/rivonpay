@@ -39,7 +39,7 @@ export async function ledger(
 	}
 	const rows = await db
 		.prepare(`SELECT order_no,order_id,created,paid,paise,applied_bps,fee_paise,
- CASE WHEN outcome='pending' AND created<=unixepoch()-1200 THEN 'expired' ELSE outcome END status
+ CASE WHEN (outcome='pending' OR (adjustment>0 AND outcome='failed')) AND created<=unixepoch()-ttl THEN 'expired' ELSE outcome END status
  FROM sandbox_orders WHERE merchant=? ORDER BY created DESC,rowid DESC LIMIT 20 OFFSET ?`)
 		.bind(id, (page - 1) * 20)
 		.all();

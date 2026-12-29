@@ -71,11 +71,14 @@ POST /api/v1/order/check
 					Duplicates return 409 and limits return 429.
 				</p>
 				<p>
-					Open data.payment_page or data.qr_url within 20 minutes. Check by
-					order_no or order_id. Read data.status for pending, expired, failed,
-					success or extra. A failed simulation can still succeed. A successful
-					payment uses your rate at confirmation. Check fee and net_amount in
-					INR. Extra payments stay under review. No UPI or bank transfer occurs.
+					Open data.payment_page or data.qr_url within 20 minutes by default.
+					Optional mode “random_qr” reserves an extra 1–98 paise for 10 minutes.
+					Compare requested_amount and amount. Only simulated receipts are
+					supported. Check by order_no or order_id. Read data.status for
+					pending, expired, failed, success or extra. A failed simulation can
+					still succeed. A successful payment uses your rate at confirmation.
+					Check fee and net_amount in INR. Extra payments stay under review. No
+					UPI or bank transfer occurs.
 				</p>
 				<p>
 					Enable webhook testing before checkout. Copy the exact body and

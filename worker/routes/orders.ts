@@ -1,3 +1,4 @@
+import { reserveOrder, reconcile } from "../repositories/qr";
 import { hostedOrigins } from "../../src/config/hosts";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
@@ -95,11 +96,16 @@ integration.on(["GET", "POST"], "/integration", async (c) => {
 const ref = z.string().regex(/^[A-Za-z0-9_-]{3,20}$/);
 const field = z.string().trim().min(1).max(80);
 const create = z.strictObject({
+	mode: z.enum(["exact", "random_qr"]).default("exact"),
 	order_no: ref,
 	amount: z
 		.string()
 		.regex(/^(0|[1-9][0-9]{0,5})(\.[0-9]{1,2})?$/)
-		.transform((v) => Math.round(Number(v) * 100))
+		.transform(
+			(v) =>
+				Number(v.split(".")[0]) * 100 +
+				Number((v.split(".")[1] ?? "").padEnd(2, "0")),
+		)
 		.pipe(z.number().int().min(1).max(10000000)),
 	customer_name: field,
 	customer_email: z.email().max(254).optional(),
@@ -118,6 +124,9 @@ const check = z.union([
 type Order = {
 	order_id: string;
 	order_no: string;
+	adjustment: number;
+	ttl: number;
+	sandbox_ref: string | null;
 	paise: number;
 	outcome: string;
 	created: number;
@@ -135,9 +144,14 @@ function detail(row: Order) {
 		order_id: row.order_id,
 		trans_number: row.order_id,
 		amount,
-		requested_amount: amount,
+		requested_amount: ((row.paise - row.adjustment) / 100).toFixed(2),
+		mode: row.adjustment ? "random_qr" : "exact",
+		expires_at: new Date((row.created + row.ttl) * 1000).toISOString(),
+		simulation_ref: row.sandbox_ref,
 		status:
-			row.outcome === "pending" && row.created + 1200 <= Date.now() / 1000
+			(row.outcome === "pending" ||
+				(row.adjustment > 0 && row.outcome === "failed")) &&
+			row.created + row.ttl <= Date.now() / 1000
 				? "expired"
 				: row.outcome,
 		fee_percent: (row.applied_bps / 100).toFixed(2),
@@ -226,11 +240,18 @@ orders.post("/order/:action", async (c) => {
 		v ? sign(root(c) as string, `customer:${m}:${v.toLowerCase()}`) : null;
 	const email = await tag(a.customer_email),
 		customer = await tag(a.udf_1);
-	const row = await db
-		.prepare(`INSERT OR IGNORE INTO sandbox_orders(order_id,merchant,order_no,paise,email_tag,customer_tag)
- SELECT ?,?,?,?,?,? WHERE (SELECT count(*) FROM sandbox_orders WHERE merchant=? AND created>unixepoch()-1200 AND outcome='pending' AND email_tag=?)<3
- AND (SELECT count(*) FROM sandbox_orders WHERE merchant=? AND created>unixepoch()-1200 AND outcome='pending' AND customer_tag=?)<3 RETURNING *`)
-		.bind(id, m, a.order_no, a.amount, email, customer, m, email, m, customer)
+	if (a.mode === "random_qr" && a.amount >= 10000000)
+		return c.json(failure("Leave room for a QR adjustment"), 400);
+	const row = await reserveOrder(db)
+		.bind(
+			Number(a.mode === "random_qr"),
+			a.amount,
+			id,
+			m,
+			a.order_no,
+			email,
+			customer,
+		)
 		.first<Order>();
 	if (!row) {
 		if (
@@ -240,7 +261,14 @@ orders.post("/order/:action", async (c) => {
 				.first()
 		)
 			return c.json(failure("Duplicate order_no"), 409);
-		return c.json(failure("Three pending orders for this customer"), 429);
+		return c.json(
+			failure(
+				a.mode === "random_qr"
+					? "No QR amount available or customer limit reached. Retry later."
+					: "Three pending orders for this customer",
+			),
+			429,
+		);
 	}
 	const page = `${new URL(c.req.url).origin}/pay/${id}`;
 	return c.json({
@@ -251,7 +279,7 @@ orders.post("/order/:action", async (c) => {
 			payment_page: page,
 			qr_url: `${page}?qr=1`,
 			upi_link: null,
-			expires_in_minutes: 20,
+			expires_in_minutes: row.ttl / 60,
 		},
 	});
 });
@@ -264,8 +292,18 @@ orders.on(["GET", "POST"], "/checkout/:id", async (c) => {
 		.bind(id)
 		.first<Order>();
 	if (!row) return c.json(failure("Unknown checkout"), 404);
-	if (c.req.method === "GET")
-		return c.json({ amount: detail(row).amount, status: detail(row).status });
+	function view(r: Order) {
+		const { amount, status, requested_amount, expires_at, mode } = detail(r);
+		return {
+			amount,
+			status,
+			requested_amount,
+			expires_at,
+			mode,
+			adjustment: r.adjustment,
+		};
+	}
+	if (c.req.method === "GET") return c.json(view(row));
 	if (c.req.header("origin") !== new URL(c.req.url).origin)
 		return c.json(failure("Invalid origin"), 403);
 	const p = z
@@ -277,11 +315,19 @@ orders.on(["GET", "POST"], "/checkout/:id", async (c) => {
 		.prepare("SELECT api_key,enabled FROM sandbox_keys WHERE merchant=?")
 		.bind(row.merchant)
 		.first<{ api_key: string; enabled: number }>();
-	const update = db
-		.prepare(
-			"UPDATE sandbox_orders SET applied_bps=CASE WHEN ?='success' THEN coalesce((SELECT fee_bps FROM demo_applications WHERE id=sandbox_orders.merchant),0) ELSE 0 END,outcome=?,paid=CASE WHEN ?='failed' THEN NULL ELSE unixepoch() END WHERE order_id=? AND created>unixepoch()-1200 AND (outcome='pending' OR (outcome='failed' AND ?='success')) RETURNING *",
-		)
-		.bind(result, result, result, id, result);
+	// Only the simulation can issue a fictional receipt. Never accept receipt fields from checkout.
+	const receipt =
+		row.adjustment && result === "success"
+			? {
+					merchant: row.merchant,
+					order_id: id,
+					paise: row.paise,
+					received: Math.floor(Date.now() / 1000),
+					reference: `SIM-${crypto.randomUUID()}`,
+					status: result,
+				}
+			: null;
+	const update = reconcile(db, id, result, receipt);
 	let changed: Order | null;
 	if (key?.enabled) {
 		const event = crypto.randomUUID();
@@ -308,5 +354,5 @@ orders.on(["GET", "POST"], "/checkout/:id", async (c) => {
 	} else changed = await update.first<Order>();
 	if (!changed)
 		return c.json(failure("Order expired or already simulated"), 409);
-	return c.json({ amount: detail(changed).amount, status: result });
+	return c.json(view(changed));
 });

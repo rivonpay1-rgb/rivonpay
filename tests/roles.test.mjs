@@ -48,6 +48,7 @@ test("owner can grant and revoke a separate approved user's admin session", asyn
 		"0006_verification",
 		"0007_password",
 		"0008_fees",
+		"0009_random_qr",
 	])
 		sqlite.exec(readFileSync(`database/migrations/${name}.sql`, "utf8"));
 	const DB = {
@@ -205,6 +206,7 @@ test("owner can grant and revoke a separate approved user's admin session", asyn
 					"Content-Type": "application/json",
 				},
 				body: JSON.stringify({
+					mode: "random_qr",
 					order_no: "BROWSER-1",
 					amount: "24.99",
 					customer_name: "Sample",
@@ -215,8 +217,9 @@ test("owner can grant and revoke a separate approved user's admin session", asyn
 		const checkout = await client();
 		await checkout.goto((await created.json()).data.qr_url);
 		await checkout.locator("svg.bg-white").waitFor();
+		await checkout.getByText(/QR adjustment/).waitFor();
 		await checkout.getByText("Simulate extra").click();
-		await checkout.getByText(/24.99 .* extra/).waitFor();
+		await checkout.getByText(/₹.* extra/).waitFor();
 		await main
 			.getByText("Recent events")
 			.locator("..")
@@ -348,6 +351,7 @@ test("hosted sandbox validates consent, site, session persistence and access", a
 		"0006_verification",
 		"0007_password",
 		"0008_fees",
+		"0009_random_qr",
 	])
 		db.exec(readFileSync(`database/migrations/${n}.sql`, "utf8"));
 	let otp;
@@ -593,6 +597,61 @@ test("hosted sandbox validates consent, site, session persistence and access", a
 			createHmac("sha256", webhook_secret).update(e.body).digest("hex"),
 			e.signature,
 		);
+	const qr = async (order_no, amount = "12.50") =>
+		create({ order_no, amount, mode: "random_qr", udf_1: order_no });
+	const q = (await (await qr("QR1")).json()).data;
+	assert.equal(q.requested_amount, "12.50");
+	assert.ok(Number(q.amount) > 12.5 && Number(q.amount) <= 13.48);
+	assert.equal(q.expires_in_minutes, 10);
+	assert.equal(q.upi_link, null);
+	const pay = `/checkout/${q.order_id}`;
+	assert.equal(
+		(await api(pay, { result: "success", paise: 1250 })).status,
+		400,
+	);
+	assert.equal((await api(pay, { result: "success" })).status, 200);
+	assert.equal((await api(pay, { result: "success" })).status, 409);
+	const qrVerified = (
+		await (await api("/order/check", { order_id: q.order_id })).json()
+	).data;
+	assert.match(qrVerified.simulation_ref, /^SIM-/);
+	assert.equal(qrVerified.fee_percent, "3.00");
+	assert.equal((await qr("QR2", "99999.99")).status, 200);
+	assert.equal((await qr("QR3", "99999.99")).status, 429);
+	db.exec("UPDATE sandbox_orders SET created=created-600 WHERE order_no='QR2'");
+	assert.equal((await qr("QR3", "99999.99")).status, 200);
+	const { reconcile } = await import("../worker/repositories/qr.ts");
+	const reserved = db
+		.prepare("SELECT * FROM sandbox_orders WHERE order_no='QR3'")
+		.get();
+	const receipt = {
+		merchant: reserved.merchant,
+		order_id: reserved.order_id,
+		paise: reserved.paise,
+		received: reserved.created,
+		reference: "SIM-test",
+		status: "success",
+	};
+	for (const invalid of [
+		{ merchant: -1 },
+		{ paise: 1 },
+		{ order_id: q.order_id },
+		{ received: reserved.created - 1 },
+		{ status: "failed" },
+		{ reference: qrVerified.simulation_ref },
+	]) {
+		assert.equal(
+			reconcile(env.DB, reserved.order_id, "success", {
+				...receipt,
+				...invalid,
+			}).first(),
+			undefined,
+		);
+	}
+	assert.equal(
+		reconcile(env.DB, reserved.order_id, "success", receipt).first().outcome,
+		"success",
+	);
 	await manage({ action: "rotate" });
 	assert.equal((await create({})).status, 401);
 	const email = "team@owner.example",
