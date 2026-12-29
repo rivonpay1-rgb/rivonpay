@@ -89,7 +89,9 @@ export async function teamLogin(
 	const config = settings(c);
 	const owner = email === config.email;
 	const account = owner ? null : await review(c.env.DB).credential(email);
-	const stored = account?.password_hash ?? config.verifier;
+	const stored = owner
+		? await review(c.env.DB).ownerPassword(email, config.verifier)
+		: (account?.password_hash ?? config.verifier);
 	const { key, message } = await signature(c, email, password);
 	const match = await crypto.subtle.verify(
 		"HMAC",

@@ -32,7 +32,7 @@ const { Miniflare } = require("miniflare"),
 		const db = await mf.getD1Database("DB");
 		for (const f of fs
 			.readdirSync("database/migrations")
-			.filter((f) => /^000[2-6]/.test(f)))
+			.filter((f) => /^000[2-7]/.test(f)))
 			for (const s of fs
 				.readFileSync(`database/migrations/${f}`, "utf8")
 				.split(";"))

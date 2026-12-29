@@ -71,3 +71,5 @@
 14. Team registration accepts business contact details and website paths with versioned consent. Financial data and payment workflows remain simulated. All eight test groups, lint, typecheck and build passed.
 
 15. Email verification via Resend before review, sandbox order API, QR simulations and signed event replay. Local browser and isolated Worker/D1 tests use mock email. Pending release steps include sender setup, migration 0006, deployment and a real inbox test.
+
+16. Verified prior rollout and added email password recovery, authenticated password changes, session invalidation and branded registration and recovery emails. Local tests passed with mock email. Migration 0007 and release pending.

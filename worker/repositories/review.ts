@@ -1,5 +1,15 @@
 export function review(db: D1Database) {
 	return {
+		async ownerPassword(email: string, fallback: string) {
+			return (
+				(
+					await db
+						.prepare("SELECT verifier FROM owner_password WHERE email=?")
+						.bind(email)
+						.first<{ verifier: string }>()
+				)?.verifier ?? fallback
+			);
+		},
 		async applications() {
 			return (
 				await db

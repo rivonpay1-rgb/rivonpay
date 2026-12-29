@@ -46,6 +46,7 @@ test("owner can grant and revoke a separate approved user's admin session", asyn
 		"0004_registration",
 		"0005_team",
 		"0006_verification",
+		"0007_password",
 	])
 		sqlite.exec(readFileSync(`database/migrations/${name}.sql`, "utf8"));
 	const DB = {
@@ -243,6 +244,37 @@ test("owner can grant and revoke a separate approved user's admin session", asyn
 		await user.reload();
 		await user.waitForURL(`${base}/demo/merchant`);
 		assert.equal(await user.getByText("Admin Console").count(), 0);
+		const recovery = await client();
+		await recovery.goto(`${base}/login`);
+		await recovery.getByText("Forgot password?").click();
+		const fresh = crypto.randomUUID();
+		await recovery.locator("[name=email]").fill(owner.email);
+		await recovery.locator("[name=next]").fill(fresh);
+		await recovery.locator("[name=confirm]").fill(fresh);
+		await recovery.getByText("Send reset code").click();
+		await recovery.getByLabel("Verification code").waitFor();
+		await recovery.getByLabel("Verification code").fill(otp);
+		await recovery.getByText("Update password").click();
+		await recovery.getByText("Password updated").waitFor();
+		assert.equal(
+			await post(recovery, "login", { email: owner.email, password: fresh }),
+			200,
+		);
+		await recovery.goto(`${base}/demo/merchant/settings`);
+		await recovery.locator("[name=email]").fill(owner.email);
+		await recovery.locator("[name=current]").fill(fresh);
+		const newPassword = crypto.randomUUID();
+		await recovery.locator("[name=next]").fill(newPassword);
+		await recovery.locator("[name=confirm]").fill(newPassword);
+		await recovery.getByText("Update password").click();
+		await recovery.getByText("Password updated").waitFor();
+		assert.equal(
+			await post(recovery, "login", {
+				email: owner.email,
+				password: newPassword,
+			}),
+			200,
+		);
 	} finally {
 		await browser.close();
 		sqlite.close();
@@ -256,6 +288,7 @@ test("hosted sandbox validates consent, site, session persistence and access", a
 		"0004_registration",
 		"0005_team",
 		"0006_verification",
+		"0007_password",
 	])
 		db.exec(readFileSync(`database/migrations/${n}.sql`, "utf8"));
 	let otp;
@@ -452,5 +485,47 @@ test("hosted sandbox validates consent, site, session persistence and access", a
 		);
 	await manage({ action: "rotate" });
 	assert.equal((await create({})).status, 401);
+	const email = "team@owner.example",
+		next = "e".repeat(64);
+	const request = { email, next };
+	const challengeId = (await (await call("/password", request)).json()).data
+		.challenge;
+	const reset = {
+		...request,
+		verification: { challenge: challengeId, code: otp },
+	};
+	assert.equal(
+		(await call("/password", { ...reset, next: "b".repeat(64) })).status,
+		400,
+	);
+	assert.equal((await call("/password", reset)).status, 200);
+	assert.equal((await call("/password", reset)).status, 400);
+	const ownerLogin = await call("/login", { email, password: next });
+	assert.equal(ownerLogin.status, 200);
+	const auth = ownerLogin.headers.get("set-cookie").split(";")[0];
+	const change = { email, current: next, next: "f".repeat(64) };
+	assert.equal((await call("/password", change, session)).status, 403);
+	assert.equal((await call("/password", change, auth)).status, 200);
+	assert.equal((await call("/review", null, auth)).status, 401);
+	assert.equal((await call("/login", { email, password: next })).status, 401);
+	assert.equal(
+		(await call("/login", { email, password: change.next })).status,
+		200,
+	);
+	assert.equal(
+		(
+			await call(
+				"/password",
+				{ ...change, email: payload.email, current: payload.password },
+				session,
+			)
+		).status,
+		200,
+	);
+	assert.equal(
+		(await call("/login", { email: payload.email, password: payload.password }))
+			.status,
+		401,
+	);
 	db.close();
 });

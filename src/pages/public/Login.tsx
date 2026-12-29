@@ -125,6 +125,12 @@ export default function Login() {
 						Fill demo credentials
 					</button>
 				</form>
+				<a
+					className="inline-block mt-4 text-emerald-300"
+					href="/reset-password"
+				>
+					Forgot password?
+				</a>
 			</Card>
 		</div>
 	);

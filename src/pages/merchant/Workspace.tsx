@@ -1,8 +1,9 @@
+import Password from "../../components/Password";
 import Integration from "../../components/Integration";
 import Transactions from "../../components/charts/Transactions";
 import { useState } from "react";
 import { Overview } from "../../components/merchant/Overview";
-import { Card, money } from "../../components/common/ui";
+import { money } from "../../components/common/ui";
 import { Table } from "../../components/common/Table";
 import { Docs, Practice } from "../public/Info";
 import type { Summary } from "../../types/demo";
@@ -36,14 +37,7 @@ export default function Workspace({
 				<Docs />
 			</>
 		);
-	if (page === "settings")
-		return (
-			<Card>
-				{admin
-					? "Platform demo · Public read-only access · Pricing examples configured in seed data"
-					: "Fern Studio · fern.example · Active demo merchant · INR · UTC"}
-			</Card>
-		);
+	if (page === "settings") return <Password />;
 	if (page === "support") return <Practice />;
 	if (page === "merchants") return <Table role={role} kind="merchants" />;
 	const dates = `&from=${from}&to=${to}`,

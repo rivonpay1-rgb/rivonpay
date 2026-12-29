@@ -1,3 +1,4 @@
+import { emailTemplate } from "./email";
 import type { Context } from "hono";
 import type { Environment } from "./localAdmin";
 import { settings } from "./team";
@@ -20,6 +21,7 @@ export async function sendMail(
 	token: string,
 	email: string,
 	code: string,
+	reset = false,
 ) {
 	const response = await fetch("https://api.resend.com/emails", {
 		method: "POST",
@@ -32,8 +34,11 @@ export async function sendMail(
 		body: JSON.stringify({
 			from,
 			to: [email],
-			subject: "Verify your RivonPay registration",
-			text: `Your RivonPay verification code is ${code}. It expires in 10 minutes. Never share it, including with support. If you did not register, ignore this message.`,
+			html: emailTemplate(code, reset),
+			subject: reset
+				? "Reset your RivonPay password"
+				: "Verify your RivonPay registration",
+			text: `Your RivonPay verification code is ${code}. It expires in 10 minutes. Never share it, including with support. If you did not request this, ignore this message.`,
 		}),
 	});
 	return response.ok;
@@ -45,7 +50,10 @@ export async function verifyRegistration(
 	delivery: typeof sendMail,
 	challenge?: string,
 	code?: string,
+	reset = false,
 ) {
+	const recipient = email;
+	if (reset) email = `reset:${email}`;
 	const { DB, RESEND_API_KEY, RESEND_FROM } = c.env;
 	const secret =
 		c.env.STAGE === "demo" ? settings(c).pepper : c.env.LOCAL_ADMIN_HASH;
@@ -101,7 +109,7 @@ export async function verifyRegistration(
 			429,
 		);
 	if (
-		!(await delivery(RESEND_FROM, RESEND_API_KEY, email, otp).catch(
+		!(await delivery(RESEND_FROM, RESEND_API_KEY, recipient, otp, reset).catch(
 			() => false,
 		))
 	) {

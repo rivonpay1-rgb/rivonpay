@@ -110,7 +110,9 @@ export async function login(c: Context<Environment>) {
 	const account = owner ? null : await review(c.env.DB).credential(name);
 	const matches = await compare(
 		parsed.data.password,
-		account?.password_hash ?? hash,
+		owner
+			? await review(c.env.DB).ownerPassword(name, hash)
+			: (account?.password_hash ?? hash),
 	);
 	if (!matches || (!owner && !account))
 		return c.json({ error: "Incorrect email or password." }, 401);
@@ -121,6 +123,10 @@ export async function login(c: Context<Environment>) {
 		authenticated: owner || !!grant,
 		status: account?.status ?? "approved",
 	});
+}
+export function invalidateLocal(id?: number) {
+	for (const [token, session] of sessions)
+		if (session.member === id) sessions.delete(token);
 }
 export async function logout(c: Context<Environment>) {
 	if (c.env.STAGE === "demo") {

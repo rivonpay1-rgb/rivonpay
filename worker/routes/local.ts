@@ -1,3 +1,4 @@
+import { password } from "../services/password";
 import { integration } from "./orders";
 import { sendMail, verifyRegistration } from "../services/codes";
 import { termsVersion } from "../../src/config/version";
@@ -49,6 +50,7 @@ export function createLocalRoutes(delivery = sendMail) {
 		await next();
 	});
 	local.route("/", integration);
+	local.post("/password", (c) => password(c, delivery));
 	local.post("/login", login);
 	local.post("/logout", logout);
 	local.get("/session", async (c) => {

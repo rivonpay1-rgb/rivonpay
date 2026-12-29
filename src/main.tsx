@@ -1,3 +1,4 @@
+import Password from "./components/Password";
 import RegistrationStatus from "./pages/public/RegistrationStatus";
 import Checkout from "./pages/public/Checkout";
 import { lazy, Suspense, useEffect } from "react";
@@ -34,6 +35,16 @@ function App() {
 			<Routes>
 				<Route element={<Public />}>
 					<Route path="/pay/:id" element={<Pay />} />
+					<Route
+						path="/reset-password"
+						element={
+							<section className="wrap inner">
+								<div className="mx-auto max-w-lg">
+									<Password reset />
+								</div>
+							</section>
+						}
+					/>
 					<Route path="/registration-status" element={<RegistrationStatus />} />
 					<Route
 						path="/checkout"
