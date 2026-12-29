@@ -1,3 +1,4 @@
+import { orders } from "./routes/orders";
 import { checkout } from "./routes/checkout";
 import { createLocalRoutes } from "./routes/local";
 import { Hono } from "hono";
@@ -8,6 +9,7 @@ import { id, merchants, query, summary } from "./validation/query";
 import { validFilters } from "./services/filters";
 const app = new Hono<{ Bindings: { DB: D1Database; STAGE: string } }>();
 app.use("*", secureHeaders());
+app.route("/api/v1", orders);
 app.route("/api/local", createLocalRoutes());
 const failure = (error: string) => ({ demo: true, data: null, error });
 app.onError((_, c) => c.json(failure("Sandbox unavailable"), 500));

@@ -47,32 +47,67 @@ export function Practice() {
 }
 export function Docs() {
 	return (
-		<div className="split">
-			<div>
-				<h3>Sandbox API</h3>
+		<>
+			<article className="grid gap-4 my-6">
+				<h3>Orders &amp; webhooks · Sandbox</h3>
 				<p>
-					Public, read-only JSON. No key required. Query GET
-					/api/demo/merchant/transactions with page, limit (1–50), q, status,
-					from and to (inclusive UTC dates). Amounts are integer paise. Use a
-					transaction ID to retrieve its status.
+					Generate credentials in API Integration. Send JSON from your server
+					with X-Api-Key and X-Api-Secret. Use fictional customers only. Keep
+					secrets out of browser code.
 				</p>
-				<h3>Demo QR checkout</h3>
+				<pre className="overflow-auto">{`POST /api/v1/order/create
+{"order_no":"TEST-1042","amount":"125.50","customer_name":"Sample Buyer","udf_1":"TEST-A"}
+
+POST /api/v1/order/check
+{"order_no":"TEST-1042"}`}</pre>
 				<p>
-					Send a GET request with integer paise (1 to 10000000), a DEMO-
-					reference with up to 20 uppercase letters or digits, and a Sandbox
-					profile. Encode the current origin plus data.path as the QR payload.
-					Invalid inputs return 400. Links are editable previews and provide no
-					proof of payment.
+					Use a unique 3–20 character order number (letters, digits, hyphens or
+					underscores) and INR 0.01–100000.00. Optional fields include
+					customer_email, customer_mobile and udf_1 through udf_3. Only email
+					and udf_1 tags are retained for the three-pending-order limit.
+					Duplicates return 409 and limits return 429.
 				</p>
-				<pre>
-					/api/demo/checkout?amount=245000&amp;reference=DEMO-1042&amp;profile=Sandbox+A
-				</pre>
-				<a className="text-emerald-300" href="/openapi.json">
-					OpenAPI specification ↗
-				</a>
+				<p>
+					Open data.payment_page or data.qr_url within 20 minutes. Check by
+					order_no or order_id. Read data.status for pending, expired, failed,
+					success or extra. A failed simulation can still succeed. Fees are zero
+					and no UPI or bank transfer occurs.
+				</p>
+				<p>
+					Enable webhook testing before checkout. Copy the exact body and
+					X-RivonPay-Signature from event history. Verify the lowercase hex
+					HMAC-SHA256 with your webhook secret before parsing, deduplicate
+					event_id and recheck the order. Events include payment.success,
+					payment.failed and payment.extra. Delivery is simulated locally.
+				</p>
+			</article>
+			<div className="split">
+				<div>
+					<h3>Sandbox API</h3>
+					<p>
+						Public, read-only JSON. No key required. Query GET
+						/api/demo/merchant/transactions with page, limit (1–50), q, status,
+						from and to (inclusive UTC dates). Amounts are integer paise. Use a
+						transaction ID to retrieve its status.
+					</p>
+					<h3>Demo QR checkout</h3>
+					<p>
+						Send a GET request with integer paise (1 to 10000000), a DEMO-
+						reference with up to 20 uppercase letters or digits, and a Sandbox
+						profile. Encode the current origin plus data.path as the QR payload.
+						Invalid inputs return 400. Links are editable previews and provide
+						no proof of payment.
+					</p>
+					<pre>
+						/api/demo/checkout?amount=245000&amp;reference=DEMO-1042&amp;profile=Sandbox+A
+					</pre>
+					<a className="text-emerald-300" href="/openapi.json">
+						OpenAPI specification ↗
+					</a>
+				</div>
+				<Code />
 			</div>
-			<Code />
-		</div>
+		</>
 	);
 }
 export default function Info() {

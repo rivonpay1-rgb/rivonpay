@@ -19,7 +19,24 @@ const hooks = registerHooks({
 	},
 });
 const { createLocalRoutes } = await import("../worker/routes/local.ts");
+const { orders } = await import("../worker/routes/orders.ts");
+const { sendMail } = await import("../worker/services/codes.ts");
 hooks.deregister();
+test("Resend request uses the configured sender and handles rejection", async (t) => {
+	t.mock.method(globalThis, "fetch", async (url, options) => {
+		assert.equal(url, "https://api.resend.com/emails");
+		assert.equal(options.headers.Authorization, "Bearer mock");
+		const mail = JSON.parse(options.body);
+		assert.equal(mail.from, "sender@example.org");
+		assert.deepEqual(mail.to, ["buyer@example.org"]);
+		assert.match(mail.text, /001234/);
+		return new Response(null, { status: 403 });
+	});
+	assert.equal(
+		await sendMail("sender@example.org", "mock", "buyer@example.org", "001234"),
+		false,
+	);
+});
 test("owner can grant and revoke a separate approved user's admin session", async () => {
 	const base = process.env.TEST_URL || "http://localhost:5186";
 	const sqlite = new DatabaseSync(":memory:");
@@ -28,25 +45,38 @@ test("owner can grant and revoke a separate approved user's admin session", asyn
 		"0003_admin_access",
 		"0004_registration",
 		"0005_team",
+		"0006_verification",
 	])
 		sqlite.exec(readFileSync(`database/migrations/${name}.sql`, "utf8"));
 	const DB = {
+		batch: (queries) => queries.map((q) => q.all()),
 		prepare(sql) {
 			const query = sqlite.prepare(sql);
 			return {
-				bind: (...values) => ({ first: () => query.get(...values) }),
+				bind: (...values) => ({
+					first: () => query.get(...values),
+					all: () => ({ results: query.all(...values) }),
+					run: () => query.run(...values),
+				}),
 				all: () => ({ results: query.all() }),
 			};
 		},
 	};
 	const owner = { email: "owner@demo.example", password: crypto.randomUUID() };
+	let otp;
+	const capture = async (_from, _token, _email, value) => {
+		otp = value;
+		return true;
+	};
 	const env = {
+		RESEND_API_KEY: "mock",
+		RESEND_FROM: "test@example.org",
 		STAGE: "development",
 		DB,
 		LOCAL_ADMIN_EMAIL: owner.email,
 		LOCAL_ADMIN_HASH: await hash(owner.password, 4),
 	};
-	const api = createLocalRoutes();
+	const api = createLocalRoutes(capture);
 	const browser = await chromium.launch({
 		channel: process.env.BROWSER_CHANNEL || "chrome",
 	});
@@ -54,10 +84,13 @@ test("owner can grant and revoke a separate approved user's admin session", asyn
 		async function client() {
 			const page = await browser.newPage();
 			page.setDefaultTimeout(8000);
-			await page.route("**/api/local/**", async (route) => {
+			await page.route(/\/api\/(local|v1)\//, async (route) => {
 				const request = route.request();
-				const response = await api.request(
-					request.url().replace("/api/local/", "/"),
+				const response = await (request.url().includes("/api/v1/")
+					? orders
+					: api
+				).request(
+					request.url().replace("/api/local/", "/").replace("/api/v1/", "/"),
 					{
 						headers: await request.allHeaders(),
 						method: request.method(),
@@ -107,10 +140,17 @@ test("owner can grant and revoke a separate approved user's admin session", asyn
 		const credentials = { email, password: crypto.randomUUID() };
 		await user.getByLabel("Create password").fill(credentials.password);
 		await user.getByLabel("Confirm password").fill("wrong-password");
-		await user.getByText("Submit for review").click();
+		await user.getByText("Send verification code").click();
 		await user.getByRole("alert").waitFor();
 		await user.getByLabel("Confirm password").fill(credentials.password);
-		await user.getByText("Submit for review").click();
+		await user.getByText("Send verification code").click();
+		await user.getByLabel("Verification code").waitFor();
+		assert.equal(
+			sqlite.prepare("select count(*) n from demo_applications").get().n,
+			0,
+		);
+		await user.getByLabel("Verification code").fill(otp);
+		await user.getByText("Verify and submit").click();
 		await user.getByText(/Waiting for admin approval/).waitFor();
 		assert.equal(await post(user, "roles", grant), 403);
 		await user.reload();
@@ -134,6 +174,56 @@ test("owner can grant and revoke a separate approved user's admin session", asyn
 		await user.locator("button[type=submit]").click();
 		await user.getByText(/Waiting for admin approval/).waitFor();
 		assert.equal(await post(main, "roles", grant), 409);
+		await main.getByText("API Management").click();
+		const responsePromise = main.waitForResponse(
+			(r) =>
+				r.url().endsWith("/integration") && r.request().method() === "POST",
+		);
+		await main.getByText("Generate test credentials").click();
+		const { keys, secret } = await (await responsePromise).json();
+		await main
+			.getByLabel("Simulated webhook destination")
+			.fill("https://example.org/events");
+		await main.getByLabel("Capture signed events").check();
+		await Promise.all([
+			main.waitForResponse(
+				(r) =>
+					r.url().endsWith("/integration") && r.request().method() === "POST",
+			),
+			main.getByText("Save webhook settings").click(),
+		]);
+		await main.getByText(/Simulate a checkout with event/).waitFor();
+		const created = await orders.request(
+			`${base}/order/create`,
+			{
+				method: "POST",
+				headers: {
+					"X-Api-Key": keys.api_key,
+					"X-Api-Secret": secret,
+					"Content-Type": "application/json",
+				},
+				body: JSON.stringify({
+					order_no: "BROWSER-1",
+					amount: "24.99",
+					customer_name: "Sample",
+				}),
+			},
+			env,
+		);
+		const checkout = await client();
+		await checkout.goto((await created.json()).data.qr_url);
+		await checkout.locator("svg.bg-white").waitFor();
+		await checkout.getByText("Simulate extra").click();
+		await checkout.getByText(/24.99 .* extra/).waitFor();
+		await main
+			.getByText("Recent events")
+			.locator("..")
+			.getByText("Refresh")
+			.click();
+		await main.getByText(/payment.extra .* BROWSER-1/).click();
+		await main.getByText("Replay and verify locally").click();
+		await main.getByText(/Signature verified/).waitFor();
+		await main.getByText("Users Tool").click();
 		await main.getByText("Approve", { exact: true }).click();
 		main.on("dialog", (dialog) => dialog.accept());
 		await user.getByText("Your application is approved").waitFor();
@@ -165,9 +255,17 @@ test("hosted sandbox validates consent, site, session persistence and access", a
 		"0003_admin_access",
 		"0004_registration",
 		"0005_team",
+		"0006_verification",
 	])
 		db.exec(readFileSync(`database/migrations/${n}.sql`, "utf8"));
+	let otp;
+	const capture = async (_from, _token, _email, value) => {
+		otp = value;
+		return true;
+	};
 	const env = {
+		RESEND_API_KEY: "mock",
+		RESEND_FROM: "test@example.org",
 		STAGE: "demo",
 		TEAM_AUTH: JSON.stringify({
 			email: "team@owner.example",
@@ -176,11 +274,13 @@ test("hosted sandbox validates consent, site, session persistence and access", a
 		}),
 		TEAM_LIMIT: { limit: async () => ({ success: true }) },
 		DB: {
+			batch: (queries) => queries.map((q) => q.all()),
 			prepare(sql) {
 				const q = db.prepare(sql);
 				return {
 					bind: (...v) => ({
 						first: () => q.get(...v),
+						all: () => ({ results: q.all(...v) }),
 						run: () => q.run(...v),
 					}),
 				};
@@ -189,7 +289,7 @@ test("hosted sandbox validates consent, site, session persistence and access", a
 	};
 	const origin = "https://rivonpay-demo.rivonpay1.workers.dev";
 	const call = (path, body, cookie = "") =>
-		createLocalRoutes().request(
+		createLocalRoutes(capture).request(
 			origin + path,
 			{
 				headers: { origin, cookie, "content-type": "application/json" },
@@ -226,7 +326,45 @@ test("hosted sandbox validates consent, site, session persistence and access", a
 		).status,
 		400,
 	);
-	const res = await call("/review", payload);
+	env.RESEND_API_KEY = "";
+	assert.equal((await call("/review", payload)).status, 503);
+	env.RESEND_API_KEY = "mock";
+	const firstChallenge = (await (await call("/review", payload)).json()).data
+		.challenge;
+	const oldCode = otp;
+	db.exec("UPDATE registration_codes SET sent=unixepoch()-601");
+	assert.equal(
+		(
+			await call("/review", {
+				...payload,
+				verification: { challenge: firstChallenge, code: oldCode },
+			})
+		).status,
+		400,
+	);
+	const initial = await call("/review", payload);
+	assert.equal(initial.headers.get("set-cookie"), null);
+	const { challenge } = (await initial.json()).data;
+	assert.equal((await call("/review", payload)).status, 429);
+	const verified = { ...payload, verification: { challenge, code: otp } };
+	assert.equal(
+		(await call("/review", { ...verified, company: "Changed" })).status,
+		400,
+	);
+	assert.equal(
+		(
+			await call("/review", {
+				...payload,
+				verification: {
+					challenge,
+					code: otp === "000000" ? "111111" : "000000",
+				},
+			})
+		).status,
+		400,
+	);
+	const res = await call("/review", verified);
+	assert.equal((await call("/review", verified)).status, 400);
 	assert.equal(res.status, 200);
 	const cookie = res.headers.get("set-cookie").split(";")[0];
 	assert.equal(
@@ -250,5 +388,69 @@ test("hosted sandbox validates consent, site, session persistence and access", a
 			row.telegram === "@team_store" &&
 			row.terms_version === payload.terms,
 	);
+
+	assert.ok(row.email_verified_at);
+	db.exec("UPDATE demo_applications SET status='approved'");
+	const login = await call("/login", {
+		email: payload.email,
+		password: payload.password,
+	});
+	const session = login.headers.get("set-cookie").split(";")[0];
+	const manage = async (body) =>
+		(await call("/integration", body, session)).json();
+	const { keys, secret, webhook_secret } = await manage({ action: "rotate" });
+	assert.ok(keys?.api_key);
+	await manage({
+		action: "configure",
+		enabled: true,
+		url: "https://example.org/test",
+	});
+	const api = (path, body) =>
+		orders.request(
+			origin + path,
+			{
+				method: "POST",
+				headers: {
+					origin,
+					"Content-Type": "application/json",
+					"X-Api-Key": keys.api_key,
+					"X-Api-Secret": secret,
+				},
+				body: JSON.stringify(body),
+			},
+			env,
+		);
+	const order = {
+		order_no: "INV-001",
+		amount: "12.50",
+		customer_name: "Sample",
+		udf_1: "test",
+	};
+	const create = (body) => api("/order/create", { ...order, ...body });
+	assert.equal((await create({ amount: "0" })).status, 400);
+	const { data } = await (await create({})).json();
+	assert.equal(data.amount, "12.50");
+	assert.equal((await create({})).status, 409);
+	for (const order_no of ["INV-002", "INV-003"])
+		assert.equal((await create({ order_no })).status, 200);
+	assert.equal((await create({ order_no: "INV-004" })).status, 429);
+	const simulate = (result) => api(`/checkout/${data.order_id}`, { result });
+	assert.equal((await simulate("failed")).status, 200);
+	assert.equal((await simulate("success")).status, 200);
+	assert.equal((await simulate("success")).status, 409);
+	const checked = await (
+		await api("/order/check", { order_no: order.order_no })
+	).json();
+	assert.equal(checked.data.status, "success");
+	const { events } = await manage();
+	assert.equal(events.length, 2);
+	const { createHmac } = await import("node:crypto");
+	for (const e of events)
+		assert.equal(
+			createHmac("sha256", webhook_secret).update(e.body).digest("hex"),
+			e.signature,
+		);
+	await manage({ action: "rotate" });
+	assert.equal((await create({})).status, 401);
 	db.close();
 });

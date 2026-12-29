@@ -4,7 +4,7 @@ export function review(db: D1Database) {
 			return (
 				await db
 					.prepare(
-						"SELECT a.id,a.website,a.terms_version,a.accepted_at,a.company,a.email,a.category,a.telegram,a.status,a.reason,a.created_at,a.updated_at,g.grant_id FROM demo_applications a LEFT JOIN demo_admin_access g ON g.application_id=a.id ORDER BY a.id DESC LIMIT 500",
+						"SELECT a.id,a.email_verified_at,a.website,a.terms_version,a.accepted_at,a.company,a.email,a.category,a.telegram,a.status,a.reason,a.created_at,a.updated_at,g.grant_id FROM demo_applications a LEFT JOIN demo_admin_access g ON g.application_id=a.id WHERE a.status<>'pending' OR a.email_verified_at IS NOT NULL ORDER BY a.id DESC LIMIT 500",
 					)
 					.all()
 			).results;
@@ -28,7 +28,7 @@ export function review(db: D1Database) {
 		async credential(email: string) {
 			return db
 				.prepare(
-					"SELECT a.id,a.status,g.grant_id,coalesce(a.login_hash,g.password_hash) password_hash FROM demo_applications a LEFT JOIN demo_admin_access g ON a.id=g.application_id WHERE a.email=? AND (a.login_hash IS NOT NULL OR g.application_id IS NOT NULL)",
+					"SELECT a.id,a.status,g.grant_id,coalesce(a.login_hash,g.password_hash) password_hash FROM demo_applications a LEFT JOIN demo_admin_access g ON a.id=g.application_id WHERE a.email=? AND (a.status!='pending' OR a.email_verified_at IS NOT NULL) AND (a.login_hash IS NOT NULL OR g.application_id IS NOT NULL)",
 				)
 				.bind(email)
 				.first<{
@@ -85,7 +85,7 @@ export function review(db: D1Database) {
 		}) {
 			return db
 				.prepare(
-					"INSERT OR IGNORE INTO demo_applications(company,email,telegram,category,login_hash,website,terms_version,accepted_at) SELECT ?,?,?,?,?,?,?,CURRENT_TIMESTAMP WHERE (SELECT count(*) FROM demo_applications)<500 RETURNING id",
+					"INSERT OR IGNORE INTO demo_applications(company,email,telegram,category,login_hash,website,terms_version,accepted_at,email_verified_at) SELECT ?,?,?,?,?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP WHERE (SELECT count(*) FROM demo_applications)<500 ON CONFLICT(email) DO UPDATE SET company=excluded.company,telegram=excluded.telegram,category=excluded.category,login_hash=excluded.login_hash,website=excluded.website,terms_version=excluded.terms_version,accepted_at=CURRENT_TIMESTAMP,email_verified_at=CURRENT_TIMESTAMP WHERE status='pending' AND email_verified_at IS NULL RETURNING id",
 				)
 				.bind(
 					a.company,
@@ -101,7 +101,7 @@ export function review(db: D1Database) {
 		async decide(id: number, status: string, reason: string) {
 			return db
 				.prepare(
-					"UPDATE demo_applications SET status=?,reason=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending' RETURNING id",
+					"UPDATE demo_applications SET status=?,reason=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending' AND email_verified_at IS NOT NULL RETURNING id",
 				)
 				.bind(status, reason, id)
 				.first();

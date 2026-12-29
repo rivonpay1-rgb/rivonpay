@@ -8,6 +8,8 @@ export type Environment = {
 	Bindings: {
 		DB: D1Database;
 		STAGE: string;
+		RESEND_API_KEY?: string;
+		RESEND_FROM?: string;
 		TEAM_AUTH?: string;
 		TEAM_LIMIT?: RateLimit;
 		LOCAL_ADMIN_EMAIL?: string;
@@ -44,7 +46,7 @@ export async function access(c: Context<Environment>) {
 	if (!token) return null;
 	const session = sessions.get(token);
 	if (!session || session.expires <= Date.now()) return null;
-	if (session.member) return null;
+	if (session.member && !session.grant) return null;
 	if (session.grant === null) return "owner";
 	if (await review(c.env.DB).validGrant(session.grant)) return "admin";
 	sessions.delete(token);
@@ -114,7 +116,7 @@ export async function login(c: Context<Environment>) {
 		return c.json({ error: "Incorrect email or password." }, 401);
 	failures = 0;
 	const grant = account?.grant_id ?? null;
-	await startSession(c, grant, grant ? undefined : account?.id);
+	await startSession(c, grant, account?.id);
 	return c.json({
 		authenticated: owner || !!grant,
 		status: account?.status ?? "approved",

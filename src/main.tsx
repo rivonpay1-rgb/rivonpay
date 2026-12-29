@@ -16,6 +16,7 @@ import "@fontsource-variable/inter/index.css";
 import "./styles/base.css";
 import "./styles/public.css";
 import "./styles/onboarding.css";
+const Pay = lazy(() => import("./pages/public/Pay"));
 const Portal = lazy(() => import("./layouts/Portal"));
 function App() {
 	const { pathname } = useLocation();
@@ -32,6 +33,7 @@ function App() {
 		<Suspense fallback={<p>Loading sandbox…</p>}>
 			<Routes>
 				<Route element={<Public />}>
+					<Route path="/pay/:id" element={<Pay />} />
 					<Route path="/registration-status" element={<RegistrationStatus />} />
 					<Route
 						path="/checkout"

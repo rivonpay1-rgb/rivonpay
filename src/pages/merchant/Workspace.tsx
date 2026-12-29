@@ -1,3 +1,4 @@
+import Integration from "../../components/Integration";
 import Transactions from "../../components/charts/Transactions";
 import { useState } from "react";
 import { Overview } from "../../components/merchant/Overview";
@@ -31,7 +32,7 @@ export default function Workspace({
 	if (page === "api-integration")
 		return (
 			<>
-				<Card>Fictional key · EXAMPLE_ONLY · Never sent or required</Card>
+				<Integration />
 				<Docs />
 			</>
 		);

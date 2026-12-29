@@ -1,3 +1,4 @@
+import Integration from "../Integration";
 import QR from "./QR";
 import { useState } from "react";
 import { Card, Field } from "../common/ui";
@@ -19,12 +20,11 @@ export default function Api() {
 	}
 	return (
 		<>
+			<Integration />
 			<QR />
 			<Card>
 				<h3>Sandbox endpoints</h3>
-				<p>
-					Public GET requests only. Live keys and write access are disabled.
-				</p>
+				<p>These sample endpoints are read-only.</p>
 				<div className="row flex-wrap">
 					<Field label="Test endpoint">
 						<select

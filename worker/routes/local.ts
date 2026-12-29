@@ -1,3 +1,5 @@
+import { integration } from "./orders";
+import { sendMail, verifyRegistration } from "../services/codes";
 import { termsVersion } from "../../src/config/version";
 import { settings, verifier } from "../services/team";
 import { hash } from "bcryptjs";
@@ -12,7 +14,7 @@ import {
 import { Hono } from "hono";
 import { z } from "zod";
 import { review } from "../repositories/review";
-export function createLocalRoutes() {
+export function createLocalRoutes(delivery = sendMail) {
 	const local = new Hono<Environment>();
 	const fail = (error: string) => ({ demo: true, data: null, error });
 	local.use("*", async (c, next) => {
@@ -46,6 +48,7 @@ export function createLocalRoutes() {
 		c.header("Cache-Control", "no-store");
 		await next();
 	});
+	local.route("/", integration);
 	local.post("/login", login);
 	local.post("/logout", logout);
 	local.get("/session", async (c) => {
@@ -92,6 +95,12 @@ export function createLocalRoutes() {
 	const command = z.discriminatedUnion("action", [
 		z.strictObject({
 			action: z.literal("apply"),
+			verification: z
+				.strictObject({
+					challenge: z.uuid(),
+					code: z.string().regex(/^[0-9]{6}$/),
+				})
+				.optional(),
 			terms: z.literal(termsVersion),
 			website: z
 				.string()
@@ -229,6 +238,30 @@ export function createLocalRoutes() {
 				),
 				409,
 			);
+		if (a.action === "apply") {
+			if (
+				!a.verification &&
+				(await c.env.DB.prepare(
+					"SELECT 1 FROM demo_applications WHERE email=? AND (status!='pending' OR email_verified_at IS NOT NULL)",
+				)
+					.bind(a.email)
+					.first())
+			)
+				return c.json(
+					fail("Registration unavailable. Try signing in or contact support."),
+					409,
+				);
+			const { verification, ...application } = a;
+			const response = await verifyRegistration(
+				c,
+				JSON.stringify(application),
+				a.email,
+				delivery,
+				verification?.challenge,
+				verification?.code,
+			);
+			if (response) return response;
+		}
 		if (a.action !== "apply" && !(await access(c)))
 			return c.json(fail("Sign in as administrator"), 401);
 		if (a.action === "telegram" && (await access(c)) !== "owner")

@@ -69,3 +69,5 @@
 
 13. Public team sandbox release. Website and terms acceptance, shared D1 sessions, hosted sign-in, USD homepage examples, animated order tour and fraud prevention. Supersedes earlier local-only release notes.
 14. Team registration accepts business contact details and website paths with versioned consent. Financial data and payment workflows remain simulated. All eight test groups, lint, typecheck and build passed.
+
+15. Email verification via Resend before review, sandbox order API, QR simulations and signed event replay. Local browser and isolated Worker/D1 tests use mock email. Pending release steps include sender setup, migration 0006, deployment and a real inbox test.

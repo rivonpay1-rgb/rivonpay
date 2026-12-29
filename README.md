@@ -35,9 +35,17 @@ npm.cmd run build
 
 ## Hosted team sandbox
 
-The official host is https://rivonpay-demo.rivonpay1.workers.dev. Team members use /register with their business name, email, Telegram username, domain or HTTPS website, test-only password and explicit acceptance of /terms. Keep the email and password for login. There is no email delivery or password reset. Admins see website and consent history in Users Tool → View account. The original owner controls Telegram and delegated admin roles. Approval does not enable payments. Sessions last up to one hour. Anonymous users can still see shared sample merchant data.
+The official host is https://rivonpay-demo.rivonpay1.workers.dev. Team members use /register with their business name, email, Telegram username, domain or HTTPS website, test-only password and explicit acceptance of /terms. Keep the email and password for login. Verify the emailed code within ten minutes. There is no password reset. Admins see website and consent history in Users Tool → View account. The original owner controls Telegram and delegated admin roles. Approval does not enable payments. Sessions last up to one hour. Anonymous users can still see shared sample merchant data.
 
 The /api/local path is retained for compatibility. The Worker permits local loopback development and the exact hosted demo origin only. The hosted Worker uses D1 sessions and a separate TEAM_AUTH secret. Never upload .dev.vars. Do not log passwords, proofs or session values. For hosted sign-in the browser derives a password proof using Web Crypto PBKDF2 with SHA-256, 600000 iterations and the normalized sandbox identity. Treat the proof as a password. The Worker stores a keyed verifier. The sandbox has no identity verification and is not production authentication. The public queue is limited to 500 applications. Test data persists until removed. No banking or live customer data is permitted.
+
+## Email and sandbox orders
+
+Configure RESEND_API_KEY and RESEND_FROM as runtime secrets on rivonpay-demo before deployment. Use a sending-only Resend key scoped to a verified domain and a From address on that domain. Keep TEAM_AUTH intact. For local email testing put those two additional values in the ignored .dev.vars only. The automated tests mock delivery. Run node tests/worker-smoke.cjs after building for an isolated Worker and D1 test.
+
+Apply 0006_verification before releasing. Old pending applicants must re-register with the same email and verify it. Existing approved accounts remain active. Codes allow five attempts, one send per minute and five per hour per address. No application is created until verification. An expired code or a changed form requires a new code.
+
+Approved accounts can generate server credentials under API Integration. Keep the secret when first displayed. See /developers for the JSON contract. Checkout and event history are sandbox only. The URL is a label for simulation. No external webhook requests or automatic retries run. Rotating keys invalidates both secrets and old signatures will no longer verify with the current key.
 
 ## Updating the existing demo
 

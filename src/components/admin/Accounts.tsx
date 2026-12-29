@@ -80,6 +80,7 @@ export default function Accounts({ details }: { details: boolean }) {
 			info: {
 				Role: a.grant_id ? "Admin" : "Merchant",
 				Category: a.category,
+				"Email verified (UTC)": a.email_verified_at ?? "Legacy account",
 				"Integration website": a.website ?? "Not supplied",
 				"Terms accepted (UTC)": a.accepted_at
 					? `${a.terms_version} · ${a.accepted_at}`
@@ -133,7 +134,7 @@ export default function Accounts({ details }: { details: boolean }) {
 					<dl className="grid sm:grid-cols-2 gap-6 mt-8">
 						{Object.entries({
 							"Account ID": user.key,
-							"Demo email": user.email,
+							Email: user.email,
 							Telegram: user.telegram,
 							...user.info,
 						}).map(([k, v]) => (

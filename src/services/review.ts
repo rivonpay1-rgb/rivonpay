@@ -9,6 +9,7 @@ export type Application = {
 	company: string;
 	website: string | null;
 	terms_version: string | null;
+	email_verified_at: string | null;
 	accepted_at: string | null;
 	email: string;
 	telegram: string;
@@ -39,7 +40,7 @@ export async function change(body: Record<string, unknown>) {
 	);
 	const result = (await response.json()) as {
 		error?: string;
-		data: { id: number; password?: string };
+		data: { challenge?: string; id: number; password?: string };
 	};
 	if (!response.ok) throw Error(result.error || "Unable to save demo changes.");
 	return result.data;
