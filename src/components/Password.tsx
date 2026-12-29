@@ -36,11 +36,11 @@ export default function Password({ reset = false }: { reset?: boolean }) {
 					if (
 						!challenge &&
 						(password !== f.get("confirm") ||
-							password.trim().length < 12 ||
+							password.trim().length < 8 ||
 							new TextEncoder().encode(password).length > 72)
 					)
 						return report(
-							"Use 12 or more characters, up to 72 bytes, and match both passwords.",
+							"Use 8 or more characters, up to 72 bytes, and match both passwords.",
 						);
 					wait(true);
 					report("");
@@ -110,7 +110,7 @@ export default function Password({ reset = false }: { reset?: boolean }) {
 					</>
 				) : (
 					<>
-						<p>Choose a unique sandbox password with at least 12 characters.</p>
+						<p>Choose a unique sandbox password with at least 8 characters.</p>
 						<Field label="Account email">
 							<input
 								type="email"
@@ -135,7 +135,7 @@ export default function Password({ reset = false }: { reset?: boolean }) {
 								type="password"
 								autoComplete="new-password"
 								name="next"
-								minLength={12}
+								minLength={8}
 								maxLength={72}
 							/>
 						</Field>
@@ -145,6 +145,8 @@ export default function Password({ reset = false }: { reset?: boolean }) {
 								type="password"
 								autoComplete="new-password"
 								name="confirm"
+								minLength={8}
+								maxLength={72}
 							/>
 						</Field>
 					</>

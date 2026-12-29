@@ -15,7 +15,7 @@ type C = Context<Environment>;
 
 const credentials = z.strictObject({
 	email: z.email({ pattern: z.regexes.html5Email }).max(254).toLowerCase(),
-	next: z.string().min(12).max(72),
+	next: z.string().min(8).max(72),
 	current: z.string().min(1).max(72).optional(),
 	verification: z
 		.strictObject({ challenge: z.uuid(), code: z.string().regex(/^\d{6}$/) })
@@ -40,6 +40,7 @@ export async function password(c: C, delivery: typeof sendMail) {
 					? !/^[a-f0-9]{64}$/.test(value)
 					: new TextEncoder().encode(value).length > 72),
 		) ||
+		next.trim().length < 8 ||
 		next === current ||
 		(current && verification)
 	)

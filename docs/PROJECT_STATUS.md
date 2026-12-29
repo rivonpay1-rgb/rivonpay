@@ -73,3 +73,5 @@
 15. Email verification via Resend before review, sandbox order API, QR simulations and signed event replay. Local browser and isolated Worker/D1 tests use mock email. Pending release steps include sender setup, migration 0006, deployment and a real inbox test.
 
 16. Verified prior rollout and added email password recovery, authenticated password changes, session invalidation and branded registration and recovery emails. Local tests passed with mock email. Migration 0007 and release pending.
+
+17. Added exact HTTPS origins for rivonpay.co.in and www.rivonpay.co.in while retaining workers.dev. Eight-character minimum across registration, recovery and settings. Local tests, typecheck, lint, build and Worker simulation passed. DNS, custom domains and deployment pending.

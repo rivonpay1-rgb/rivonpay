@@ -162,11 +162,11 @@ export default function Register() {
 						if (password !== values.get("confirm"))
 							return report("Passwords do not match.");
 						if (
-							password.trim().length < 10 ||
+							password.trim().length < 8 ||
 							new TextEncoder().encode(password).length > 72
 						)
 							return report(
-								"Use at least 10 characters and no more than 72 bytes.",
+								"Use at least 8 characters and no more than 72 bytes.",
 							);
 						values.delete("confirm");
 						values.set(
@@ -280,11 +280,11 @@ export default function Register() {
 									name={name}
 									required
 									type={shown ? "text" : "password"}
-									minLength={10}
+									minLength={8}
 									maxLength={72}
 									autoComplete="new-password"
 									placeholder={
-										name === "password" ? "10+ characters" : "Repeat password"
+										name === "password" ? "8+ characters" : "Repeat password"
 									}
 								/>
 							</Field>

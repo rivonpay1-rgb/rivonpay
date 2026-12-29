@@ -1,3 +1,4 @@
+import { hostedOrigins } from "../../src/config/hosts";
 import { password } from "../services/password";
 import { integration } from "./orders";
 import { sendMail, verifyRegistration } from "../services/codes";
@@ -20,9 +21,7 @@ export function createLocalRoutes(delivery = sendMail) {
 	const fail = (error: string) => ({ demo: true, data: null, error });
 	local.use("*", async (c, next) => {
 		const url = new URL(c.req.url);
-		const hosted =
-			c.env.STAGE === "demo" &&
-			url.origin === "https://rivonpay-demo.rivonpay1.workers.dev";
+		const hosted = c.env.STAGE === "demo" && hostedOrigins.includes(url.origin);
 		const dev =
 			c.env.STAGE === "development" &&
 			["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
@@ -134,11 +133,11 @@ export function createLocalRoutes(delivery = sendMail) {
 				}),
 			password: z
 				.string()
-				.min(10)
+				.min(8)
 				.max(72)
 				.refine(
 					(v) =>
-						v.trim().length >= 10 && new TextEncoder().encode(v).length <= 72,
+						v.trim().length >= 8 && new TextEncoder().encode(v).length <= 72,
 				),
 			company: z
 				.string()

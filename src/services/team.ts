@@ -1,7 +1,7 @@
+import { hostedOrigins } from "../config/hosts";
 // Keep the expensive password derivation in the browser for the Workers Free sandbox.
 // The resulting proof is a credential. Never store it in browser storage or logs.
-export const hosted =
-	location.hostname === "rivonpay-demo.rivonpay1.workers.dev";
+export const hosted = hostedOrigins.includes(location.origin);
 export async function sandboxProof(email: string, password: string) {
 	if (!hosted) return password;
 	const bytes = new TextEncoder();

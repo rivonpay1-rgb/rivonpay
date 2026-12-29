@@ -1,3 +1,4 @@
+import { hostedOrigins } from "../../src/config/hosts";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { member, access, type Environment } from "../services/localAdmin";
@@ -150,7 +151,7 @@ orders.use("*", async (c, next) => {
 	const url = new URL(c.req.url);
 	if (c.env.STAGE === "demo") {
 		if (
-			url.origin !== "https://rivonpay-demo.rivonpay1.workers.dev" ||
+			!hostedOrigins.includes(url.origin) ||
 			!c.env.TEAM_AUTH ||
 			!c.env.TEAM_LIMIT
 		)

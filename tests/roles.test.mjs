@@ -138,7 +138,7 @@ test("owner can grant and revoke a separate approved user's admin session", asyn
 		await user.getByLabel("Telegram username").fill("Luna_Team");
 		await user.locator("input[name=website]").fill("https://store.example");
 		await user.locator("input[name=terms]").check();
-		const credentials = { email, password: crypto.randomUUID() };
+		const credentials = { email, password: crypto.randomUUID().slice(0, 8) };
 		await user.getByLabel("Create password").fill(credentials.password);
 		await user.getByLabel("Confirm password").fill("wrong-password");
 		await user.getByText("Send verification code").click();
@@ -247,8 +247,15 @@ test("owner can grant and revoke a separate approved user's admin session", asyn
 		const recovery = await client();
 		await recovery.goto(`${base}/login`);
 		await recovery.getByText("Forgot password?").click();
-		const fresh = crypto.randomUUID();
+		const fresh = crypto.randomUUID().slice(0, 8);
 		await recovery.locator("[name=email]").fill(owner.email);
+		await recovery.locator("[name=next]").pressSequentially("1234567");
+		assert.equal(
+			await recovery
+				.locator("[name=next]")
+				.evaluate((el) => el.validity.tooShort),
+			true,
+		);
 		await recovery.locator("[name=next]").fill(fresh);
 		await recovery.locator("[name=confirm]").fill(fresh);
 		await recovery.getByText("Send reset code").click();
@@ -263,7 +270,7 @@ test("owner can grant and revoke a separate approved user's admin session", asyn
 		await recovery.goto(`${base}/demo/merchant/settings`);
 		await recovery.locator("[name=email]").fill(owner.email);
 		await recovery.locator("[name=current]").fill(fresh);
-		const newPassword = crypto.randomUUID();
+		const newPassword = crypto.randomUUID().slice(0, 8);
 		await recovery.locator("[name=next]").fill(newPassword);
 		await recovery.locator("[name=confirm]").fill(newPassword);
 		await recovery.getByText("Update password").click();
@@ -320,7 +327,19 @@ test("hosted sandbox validates consent, site, session persistence and access", a
 			},
 		},
 	};
-	const origin = "https://rivonpay-demo.rivonpay1.workers.dev";
+	for (const site of [
+		"https://rivonpay-demo.rivonpay1.workers.dev",
+		"https://www.rivonpay.co.in",
+		"https://rivonpay.co.in",
+		"https://rivonpay.co.in.invalid",
+	]) {
+		assert.equal(
+			(await createLocalRoutes(capture).request(`${site}/session`, {}, env))
+				.status,
+			site.endsWith(".invalid") ? 404 : 200,
+		);
+	}
+	const origin = "https://rivonpay.co.in";
 	const call = (path, body, cookie = "") =>
 		createLocalRoutes(capture).request(
 			origin + path,
