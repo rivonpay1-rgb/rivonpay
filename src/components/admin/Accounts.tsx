@@ -93,6 +93,7 @@ export default function Accounts({ details }: { details: boolean }) {
 		...result.data.map((r) => ({
 			id: 0,
 			grant_id: null,
+			fee_bps: 0,
 			key: r.id,
 			company: r.company,
 			email: `merchant@${r.website}`,
@@ -210,6 +211,7 @@ export default function Accounts({ details }: { details: boolean }) {
 									"Registered UTC",
 									"Role",
 									"Status",
+									"Fee",
 									"Action",
 								].map((k) => (
 									<th key={k}>{k}</th>
@@ -242,6 +244,60 @@ export default function Accounts({ details }: { details: boolean }) {
 									</td>
 									<td>
 										<Status value={u.status} />
+									</td>
+									<td>
+										{u.id > 0 && u.status === "approved" ? (
+											owner ? (
+												<form
+													className="grid gap-1 min-w-28"
+													key={u.fee_bps}
+													onSubmit={async (e) => {
+														e.preventDefault();
+														const bps = Math.round(
+															Number(new FormData(e.currentTarget).get("fee")) *
+																100,
+														);
+														if (
+															bps !== u.fee_bps &&
+															confirm(
+																`Set ${u.company} to ${(bps / 100).toFixed(2)}% for future successful payments?`,
+															)
+														)
+															await save({
+																action: "fee",
+																id: u.id,
+																bps,
+																previous: u.fee_bps,
+															});
+													}}
+												>
+													<label className="row">
+														<input
+															aria-label={`Fee for ${u.company}`}
+															name="fee"
+															type="number"
+															required
+															min="0"
+															max="100"
+															step="0.01"
+															defaultValue={(u.fee_bps / 100).toFixed(2)}
+														/>
+														%
+													</label>
+													<button
+														className="text-emerald-300"
+														type="submit"
+														disabled={busy}
+													>
+														Save fee
+													</button>
+												</form>
+											) : (
+												`${(u.fee_bps / 100).toFixed(2)}%`
+											)
+										) : (
+											"—"
+										)}
 									</td>
 									<td>
 										{owner && u.status === "approved" ? (

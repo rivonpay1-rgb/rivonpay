@@ -100,12 +100,12 @@ export async function verifyRegistration(
  challenge=excluded.challenge,digest=excluded.digest,sent=excluded.sent,attempts=0,
  sends=CASE WHEN window_start<=unixepoch()-3600 THEN 1 ELSE sends+1 END,
  window_start=CASE WHEN window_start<=unixepoch()-3600 THEN unixepoch() ELSE window_start END
- WHERE sent<=unixepoch()-60 AND (sends<5 OR window_start<=unixepoch()-3600) RETURNING email`)
+ WHERE sent<=unixepoch()-30 AND (sends<5 OR window_start<=unixepoch()-3600) RETURNING email`)
 			.bind(email, id, await digest(id, otp))
 			.first();
 	if (!saved)
 		return c.json(
-			{ error: "Wait one minute between codes. Limit five per hour." },
+			{ error: "Wait 30 seconds between codes. Limit five per hour." },
 			429,
 		);
 	if (

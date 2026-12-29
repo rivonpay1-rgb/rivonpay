@@ -32,7 +32,7 @@ const { Miniflare } = require("miniflare"),
 		const db = await mf.getD1Database("DB");
 		for (const f of fs
 			.readdirSync("database/migrations")
-			.filter((f) => /^000[2-7]/.test(f)))
+			.filter((f) => /^000[2-8]/.test(f)))
 			for (const s of fs
 				.readFileSync(`database/migrations/${f}`, "utf8")
 				.split(";"))
@@ -66,7 +66,9 @@ const { Miniflare } = require("miniflare"),
 			...app,
 			verification: { challenge: data.challenge, code },
 		});
-		await db.prepare("UPDATE demo_applications SET status='approved'").run();
+		await db
+			.prepare("UPDATE demo_applications SET status='approved',fee_bps=200")
+			.run();
 		const manage = async (body) =>
 			(await call("/api/local/integration", body, { cookie }))[0];
 		const { keys, secret } = await manage({ action: "rotate" });
@@ -84,6 +86,13 @@ const { Miniflare } = require("miniflare"),
 			result: "success",
 		});
 		assert.equal((await manage()).events.length, 1);
+		const [balance] = await call("/api/local/ledger", null, { cookie });
+		assert.equal(balance.fees, 3);
+		assert.equal(balance.available, 122);
+		const [daily] = await call("/api/local/ledger?view=reports", null, {
+			cookie,
+		});
+		assert.equal(daily.items[0].fees, 3);
 		console.log("Worker and D1 simulation passed");
 	} finally {
 		await mf.dispose();

@@ -47,6 +47,7 @@ test("owner can grant and revoke a separate approved user's admin session", asyn
 		"0005_team",
 		"0006_verification",
 		"0007_password",
+		"0008_fees",
 	])
 		sqlite.exec(readFileSync(`database/migrations/${name}.sql`, "utf8"));
 	const DB = {
@@ -230,6 +231,11 @@ test("owner can grant and revoke a separate approved user's admin session", asyn
 		await user.getByText("Your application is approved").waitFor();
 		assert.equal(await post(user, "login", credentials), 200);
 		assert.equal(await post(user, "roles", grant), 403);
+		await main.getByLabel(/Fee for Luna/).fill("2.50");
+		await main.getByText("Save fee").click();
+		await main.waitForFunction(
+			() => document.querySelector("input[name=fee]")?.defaultValue === "2.50",
+		);
 		await main.getByText("Make Admin").click();
 		await main.getByText("Remove Admin").waitFor();
 		await user.getByText("Your application is approved").waitFor();
@@ -244,6 +250,29 @@ test("owner can grant and revoke a separate approved user's admin session", asyn
 		await user.reload();
 		await user.waitForURL(`${base}/demo/merchant`);
 		assert.equal(await user.getByText("Admin Console").count(), 0);
+		await user.getByText(/Current fee 2.50%/).waitFor();
+		await user.setViewportSize({ width: 360, height: 800 });
+		assert.equal(
+			await user.evaluate(() => document.documentElement.scrollWidth),
+			360,
+		);
+		await user.setViewportSize({ width: 1280, height: 800 });
+		await user.getByText("Reports", { exact: true }).first().click();
+		await user.getByText("No successful payments yet.").waitFor();
+		await user.getByText("Settlements", { exact: true }).first().click();
+		await user.getByText(/No completed withdrawals/).waitFor();
+		await user.getByText("API Integration", { exact: true }).first().click();
+		const [download] = await Promise.all([
+			user.waitForEvent("download"),
+			user.getByText("Download API guide (PDF)").click(),
+		]);
+		assert.equal(download.suggestedFilename(), "rivonpay-api.pdf");
+		assert.equal(
+			readFileSync(await download.path())
+				.subarray(0, 5)
+				.toString(),
+			"%PDF-",
+		);
 		const recovery = await client();
 		await recovery.goto(`${base}/login`);
 		await recovery.getByText("Forgot password?").click();
@@ -258,8 +287,20 @@ test("owner can grant and revoke a separate approved user's admin session", asyn
 		);
 		await recovery.locator("[name=next]").fill(fresh);
 		await recovery.locator("[name=confirm]").fill(fresh);
+		await recovery.clock.install();
 		await recovery.getByText("Send reset code").click();
 		await recovery.getByLabel("Verification code").waitFor();
+		const resend = recovery.getByRole("button", { name: /Resend code/ });
+		assert.equal(await resend.isDisabled(), true);
+		sqlite.exec("UPDATE registration_codes SET sent=unixepoch()-31");
+		await recovery.clock.fastForward(31000);
+		await Promise.all([
+			recovery.waitForResponse(
+				(r) => r.url().endsWith("/password") && r.status() === 200,
+			),
+			resend.click(),
+		]);
+		await recovery.getByText(/Resend code in/).waitFor();
 		await recovery.getByLabel("Verification code").fill(otp);
 		await recovery.getByText("Update password").click();
 		await recovery.getByText("Password updated").waitFor();
@@ -296,6 +337,7 @@ test("hosted sandbox validates consent, site, session persistence and access", a
 		"0005_team",
 		"0006_verification",
 		"0007_password",
+		"0008_fees",
 	])
 		db.exec(readFileSync(`database/migrations/${n}.sql`, "utf8"));
 	let otp;
@@ -488,12 +530,51 @@ test("hosted sandbox validates consent, site, session persistence and access", a
 	assert.equal((await create({ order_no: "INV-004" })).status, 429);
 	const simulate = (result) => api(`/checkout/${data.order_id}`, { result });
 	assert.equal((await simulate("failed")).status, 200);
+	assert.equal((await call("/ledger")).status, 403);
+	assert.equal(
+		(
+			await call(
+				"/review",
+				{ action: "fee", id: row.id, bps: 100, previous: 0 },
+				session,
+			)
+		).status,
+		403,
+	);
+	db.exec("UPDATE demo_applications SET fee_bps=100");
 	assert.equal((await simulate("success")).status, 200);
+	db.exec("UPDATE demo_applications SET fee_bps=300");
 	assert.equal((await simulate("success")).status, 409);
 	const checked = await (
 		await api("/order/check", { order_no: order.order_no })
 	).json();
 	assert.equal(checked.data.status, "success");
+	assert.equal(checked.data.fee, "0.13");
+	assert.equal(checked.data.net_amount, "12.37");
+	db.prepare(
+		"INSERT INTO sandbox_withdrawals(reference,merchant,paise) VALUES('TEST',?,237)",
+	).run(row.id);
+	db.exec(
+		"INSERT INTO sandbox_keys(merchant,api_key,secret_hash) VALUES(0,'other','other'); INSERT INTO sandbox_orders(order_id,merchant,order_no,paise,paid,outcome) VALUES('other',0,'OTHER',99999,unixepoch(),'success')",
+	);
+	const totals = async () => (await call("/ledger", null, session)).json();
+	const summary = await totals();
+	assert.equal(summary.available, 1000);
+	assert.equal(summary.rate, 300);
+	assert.equal(summary.today, 1250);
+	assert.equal(summary.total, 3);
+	assert.equal(
+		summary.rows.some((r) => r.order_no === "OTHER"),
+		false,
+	);
+	db.exec("UPDATE sandbox_orders SET paid=paid-86400 WHERE outcome='success'");
+	const yesterday = await totals();
+	assert.equal(yesterday.today, 0);
+	assert.equal(yesterday.yesterday, 1250);
+	assert.equal(yesterday.week, 1250);
+	db.exec("UPDATE sandbox_orders SET paid=paid-604800 WHERE outcome='success'");
+	assert.equal((await totals()).week, 0);
+	assert.equal((await totals()).available, 1000);
 	const { events } = await manage();
 	assert.equal(events.length, 2);
 	const { createHmac } = await import("node:crypto");

@@ -6,11 +6,11 @@ import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { Card, Field } from "../../components/common/ui";
 export default function Login() {
 	const go = useNavigate();
-	const [password] = useState(() => crypto.randomUUID().slice(0, 8));
+
 	const [visible, show] = useState(false),
 		[error, set] = useState(""),
 		[busy, wait] = useState(false);
-	const email = "merchant@fern.example";
+
 	return (
 		<div className="split">
 			<div>
@@ -18,7 +18,7 @@ export default function Login() {
 				<p>
 					{editable
 						? "Enter your email and password to open your dashboard."
-						: "Use the sample credentials to explore this sandbox. Never enter a real password."}
+						: "Open the official RivonPay site to sign in."}
 				</p>
 				<Link className="text-emerald-300" to="/contact">
 					Contact us →
@@ -33,9 +33,7 @@ export default function Login() {
 						const form = e.currentTarget;
 						const credentials = Object.fromEntries(new FormData(form));
 						credentials.email = String(credentials.email).trim().toLowerCase();
-						const sample =
-							String(credentials.email).trim().toLowerCase() === email;
-						if (sample ? credentials.password !== password : !editable) {
+						if (!editable) {
 							set("Incorrect email or password.");
 							return;
 						}
@@ -43,20 +41,16 @@ export default function Login() {
 						set("");
 						try {
 							if (editable) {
-								if (!sample)
-									credentials.password = await sandboxProof(
-										String(credentials.email),
-										String(credentials.password),
-									);
-								const res = await fetch(
-									sample ? "/api/local/logout" : "/api/local/login",
-									{
-										method: "POST",
-										headers: { "Content-Type": "application/json" },
-										body: JSON.stringify(sample ? {} : credentials),
-									},
+								credentials.password = await sandboxProof(
+									String(credentials.email),
+									String(credentials.password),
 								);
-								if (res.ok && !sample) {
+								const res = await fetch("/api/local/login", {
+									method: "POST",
+									headers: { "Content-Type": "application/json" },
+									body: JSON.stringify(credentials),
+								});
+								if (res.ok) {
 									const { status } = (await res.json()) as { status: string };
 									if (status === "pending" || status === "declined") {
 										form.reset();
@@ -107,22 +101,6 @@ export default function Login() {
 					)}
 					<button className="btn justify-center" disabled={busy} type="submit">
 						Sign in <ArrowRight size={16} />
-					</button>
-
-					<button
-						type="button"
-						disabled={busy}
-						onClick={(e) => {
-							const fields = e.currentTarget.form?.elements;
-							if (fields) {
-								(fields.namedItem("email") as HTMLInputElement).value = email;
-								(fields.namedItem("password") as HTMLInputElement).value =
-									password;
-								set("");
-							}
-						}}
-					>
-						Fill demo credentials
 					</button>
 				</form>
 				<a

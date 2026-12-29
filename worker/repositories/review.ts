@@ -10,11 +10,19 @@ export function review(db: D1Database) {
 				)?.verifier ?? fallback
 			);
 		},
+		async fee(id: number, bps: number, previous: number) {
+			return db
+				.prepare(
+					"UPDATE demo_applications SET fee_bps=? WHERE id=? AND status='approved' AND fee_bps=? RETURNING id",
+				)
+				.bind(bps, id, previous)
+				.first<{ id: number }>();
+		},
 		async applications() {
 			return (
 				await db
 					.prepare(
-						"SELECT a.id,a.email_verified_at,a.website,a.terms_version,a.accepted_at,a.company,a.email,a.category,a.telegram,a.status,a.reason,a.created_at,a.updated_at,g.grant_id FROM demo_applications a LEFT JOIN demo_admin_access g ON g.application_id=a.id WHERE a.status<>'pending' OR a.email_verified_at IS NOT NULL ORDER BY a.id DESC LIMIT 500",
+						"SELECT a.id,a.fee_bps,a.email_verified_at,a.website,a.terms_version,a.accepted_at,a.company,a.email,a.category,a.telegram,a.status,a.reason,a.created_at,a.updated_at,g.grant_id FROM demo_applications a LEFT JOIN demo_admin_access g ON g.application_id=a.id WHERE a.status<>'pending' OR a.email_verified_at IS NOT NULL ORDER BY a.id DESC LIMIT 500",
 					)
 					.all()
 			).results;

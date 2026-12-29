@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Field, Card } from "./common/ui";
 import { sandboxProof } from "../services/team";
@@ -11,6 +11,18 @@ export default function Password({ reset = false }: { reset?: boolean }) {
 		[busy, wait] = useState(false),
 		[error, report] = useState(""),
 		[done, finish] = useState(false);
+	const [seconds, count] = useState(0);
+	useEffect(() => {
+		if (!challenge) return;
+		const until = Date.now() + 30000;
+		count(30);
+		const timer = setInterval(() => {
+			const remaining = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+			count(remaining);
+			if (!remaining) clearInterval(timer);
+		}, 500);
+		return () => clearInterval(timer);
+	}, [challenge]);
 	if (done)
 		return (
 			<Card>
@@ -50,9 +62,13 @@ export default function Password({ reset = false }: { reset?: boolean }) {
 						const current = reset
 							? undefined
 							: await sandboxProof(email, String(f.get("current")));
-						const verification = challenge
-							? { challenge: challenge.challenge, code: f.get("code") }
-							: undefined;
+						const resend =
+							(e.nativeEvent as SubmitEvent).submitter?.getAttribute("name") ===
+							"resend";
+						const verification =
+							challenge && !resend
+								? { challenge: challenge.challenge, code: f.get("code") }
+								: undefined;
 						const response = await fetch("/api/local/password", {
 							method: "POST",
 							headers: { "Content-Type": "application/json" },
@@ -163,6 +179,17 @@ export default function Password({ reset = false }: { reset?: boolean }) {
 							? "Send reset code"
 							: "Update password"}
 				</button>
+				{challenge && (
+					<button
+						type="submit"
+						name="resend"
+						formNoValidate
+						disabled={busy || seconds > 0}
+						className="text-emerald-300 disabled:opacity-60"
+					>
+						{seconds ? `Resend code in ${seconds}s` : "Resend code"}
+					</button>
+				)}{" "}
 				<Link
 					className="text-emerald-300"
 					to={reset ? "/login" : "/reset-password"}

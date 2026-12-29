@@ -179,14 +179,16 @@ test("sandbox contact, login, accounts and API", async () => {
 		await page.getByText("Edit inquiry").click();
 		assert.equal(await page.getByLabel("Company").inputValue(), "Fern Studio");
 		await page.goto(`${base}/login`);
+		await page.goto(`${base}/developers`);
+		const [pdf] = await Promise.all([
+			page.waitForEvent("download"),
+			page.getByText("Download API guide (PDF)").click(),
+		]);
+		assert.equal(pdf.suggestedFilename(), "rivonpay-api.pdf");
+		await page.goto(`${base}/login`);
 		const submit = page.locator("form button[type=submit]");
-		await page.getByText("Fill demo credentials").click();
-		await page.locator("input[name=password]").fill("invalid");
-		await submit.click();
-		await page.getByRole("alert").waitFor();
-		await page.getByText("Fill demo credentials").click();
-		await submit.click();
-		await page.waitForURL(`${base}/demo/merchant`);
+		assert.equal(await page.getByText("Fill demo credentials").count(), 0);
+		await page.goto(`${base}/demo/merchant`);
 		await page.locator(".side").waitFor();
 		assert.equal(await page.getByText("Admin Console").count(), 0);
 		await page.goto(`${base}/demo/admin`);

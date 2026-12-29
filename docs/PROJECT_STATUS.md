@@ -75,3 +75,5 @@
 16. Verified prior rollout and added email password recovery, authenticated password changes, session invalidation and branded registration and recovery emails. Local tests passed with mock email. Migration 0007 and release pending.
 
 17. Added exact HTTPS origins for rivonpay.co.in and www.rivonpay.co.in while retaining workers.dev. Eight-character minimum across registration, recovery and settings. Local tests, typecheck, lint, build and Worker simulation passed. DNS, custom domains and deployment pending.
+
+18. Local release ready for migration 0008_fees. Added merchant fee snapshots, isolated transaction history, daily reports and completed withdrawal totals. Added 30-second email resend, removed sample login and published a three-page API guide in the local build. All nine test groups, typecheck, lint, build, Worker/D1 smoke and deploy dry run passed. Email tests mocked. Confirm sending-domain DNS before relying on live OTP. No live payments or payouts.

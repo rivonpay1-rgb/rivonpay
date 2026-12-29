@@ -13,7 +13,7 @@ npm.cmd run db:seed
 npm.cmd run dev -- --port 5186 --strictPort
 ```
 
-Visit http://localhost:5186/ and choose Sign In to switch demo roles. Click Fill demo credentials and sign in. Sample credentials are generated in the browser. Public merchant previews are fictional. Admin access requires an authorized session. Development uses the default local DB binding. Seed inserts are idempotent and dates stay anchored to the first seed. For older snapshots use a custom range around the original seed date. Run migrations before seeding. The local state is ignored by Git.
+Visit http://localhost:5186/login to sign in or /demo/merchant for a read-only sample. Public merchant previews are fictional. Admin access requires an authorized session. Development uses the default local DB binding. Seed inserts are idempotent and dates stay anchored to the first seed. For older snapshots use a custom range around the original seed date. Run migrations before seeding. The local state is ignored by Git.
 
 With the server running, use a second terminal. Tests use installed Chrome via Playwright and refresh the contact, login and admin screenshots in docs. Set BROWSER_CHANNEL to msedge to use installed Edge. TEST_URL overrides the server URL for local tests.
 
@@ -43,9 +43,15 @@ The /api/local path is retained for compatibility. The Worker permits local loop
 
 Configure RESEND_API_KEY and RESEND_FROM as runtime secrets on rivonpay-demo before deployment. Use a sending-only Resend key scoped to a verified domain and a From address on that domain. Keep TEAM_AUTH intact. For local email testing put those two additional values in the ignored .dev.vars only. The automated tests mock delivery. Run node tests/worker-smoke.cjs after building for an isolated Worker and D1 test.
 
-Apply 0006_verification before releasing. Old pending applicants must re-register with the same email and verify it. Existing approved accounts remain active. Codes allow five attempts, one send per minute and five per hour per address. No application is created until verification. An expired code or a changed form requires a new code.
+Apply 0006_verification before releasing. Old pending applicants must re-register with the same email and verify it. Existing approved accounts remain active. Codes allow five attempts, one send every 30 seconds and five per hour per address. No application is created until verification. An expired code or a changed form requires a new code.
 
 Approved accounts can generate server credentials under API Integration. Keep the secret when first displayed. See /developers for the JSON contract. Checkout and event history are sandbox only. The URL is a label for simulation. No external webhook requests or automatic retries run. Rotating keys invalidates both secrets and old signatures will no longer verify with the current key.
+
+## Merchant sandbox balances
+
+Apply 0008_fees before releasing the ledger. The owner sets each approved merchant's fee in Admin Console → Users Tool. Enter a percentage from 0 to 100 with up to two decimals. Default and historical fees start at zero. At successful checkout the Worker snapshots the current rate and D1 calculates fees in integer paise with half-up rounding. The read-only ledger shows only the current merchant’s orders. Gross receipts use India calendar days. Available balance excludes extra payments and deducts historical fees and recorded completed sandbox withdrawals. No live payouts, provider connections or withdrawal creation are included.
+
+Download public/rivonpay-api.pdf from /developers or API Integration. To rebuild it after API changes, run node docs/build-api.mjs with Chrome and the project dependencies installed. Commit the generated PDF with its source.
 
 ## Updating the existing demo
 

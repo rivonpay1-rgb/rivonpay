@@ -28,7 +28,7 @@ export default function Register() {
 		const { challenge } = await change(body);
 		if (!challenge) throw Error("Please refresh and try again.");
 		setPending({ body, challenge });
-		count(60);
+		count(30);
 	}
 	const go = useNavigate();
 	const [error, report] = useState(""),

@@ -1,3 +1,4 @@
+import { ledger } from "../repositories/ledger";
 import { hostedOrigins } from "../../src/config/hosts";
 import { password } from "../services/password";
 import { integration } from "./orders";
@@ -50,6 +51,29 @@ export function createLocalRoutes(delivery = sendMail) {
 	});
 	local.route("/", integration);
 	local.post("/password", (c) => password(c, delivery));
+	local.get("/ledger", async (c) => {
+		const id = await member(c);
+		const merchant =
+			(await access(c)) === "owner"
+				? 0
+				: id && (await review(c.env.DB).status(id))?.status === "approved"
+					? id
+					: null;
+		if (merchant === null)
+			return c.json(fail("Sign in with an approved account."), 403);
+		const page = z.coerce
+			.number()
+			.int()
+			.min(1)
+			.max(1000000)
+			.safeParse(c.req.query("page") ?? 1);
+		if (!page.success) return c.json(fail("Invalid page"), 400);
+		const view = z
+			.enum(["overview", "transactions", "reports", "settlements"])
+			.safeParse(c.req.query("view") ?? "overview");
+		if (!view.success) return c.json(fail("Invalid view"), 400);
+		return c.json(await ledger(c.env.DB, merchant, page.data, view.data));
+	});
 	local.post("/login", login);
 	local.post("/logout", logout);
 	local.get("/session", async (c) => {
@@ -94,6 +118,12 @@ export function createLocalRoutes(delivery = sendMail) {
 		);
 	});
 	const command = z.discriminatedUnion("action", [
+		z.strictObject({
+			action: z.literal("fee"),
+			id: key,
+			bps: z.number().int().min(0).max(10000),
+			previous: z.number().int().min(0).max(10000),
+		}),
 		z.strictObject({
 			action: z.literal("apply"),
 			verification: z
@@ -263,30 +293,35 @@ export function createLocalRoutes(delivery = sendMail) {
 			);
 			if (response) return response;
 		}
-		if (a.action !== "apply" && !(await access(c)))
+		const role = a.action === "apply" ? null : await access(c);
+		if (a.action === "fee" && role !== "owner")
+			return c.json(fail("Owner access required."), 403);
+		if (a.action !== "apply" && !role)
 			return c.json(fail("Sign in as administrator"), 401);
-		if (a.action === "telegram" && (await access(c)) !== "owner")
+		if (a.action === "telegram" && role !== "owner")
 			return c.json(fail("Owner access required."), 403);
 		const data =
-			a.action === "telegram"
-				? await repo.setContact(a.handle)
-				: a.action === "apply"
-					? await repo.register({
-							...a,
-							loginHash:
-								c.env.STAGE === "demo"
-									? await verifier(c, a.email, a.password)
-									: await hash(a.password, 12),
-						})
-					: a.action === "add"
-						? await repo.add(a.label)
-						: a.action === "activate"
-							? await repo.activate(a.id)
-							: await repo.decide(
-									a.id,
-									a.action === "approve" ? "approved" : "declined",
-									a.action === "approve" ? "" : a.reason,
-								);
+			a.action === "fee"
+				? await repo.fee(a.id, a.bps, a.previous)
+				: a.action === "telegram"
+					? await repo.setContact(a.handle)
+					: a.action === "apply"
+						? await repo.register({
+								...a,
+								loginHash:
+									c.env.STAGE === "demo"
+										? await verifier(c, a.email, a.password)
+										: await hash(a.password, 12),
+							})
+						: a.action === "add"
+							? await repo.add(a.label)
+							: a.action === "activate"
+								? await repo.activate(a.id)
+								: await repo.decide(
+										a.id,
+										a.action === "approve" ? "approved" : "declined",
+										a.action === "approve" ? "" : a.reason,
+									);
 		if (!data)
 			return c.json(
 				fail(

@@ -49,6 +49,9 @@ export function Docs() {
 	return (
 		<>
 			<article className="grid gap-4 my-6">
+				<a download className="btn justify-self-start" href="/rivonpay-api.pdf">
+					Download API guide (PDF)
+				</a>
 				<h3>Orders &amp; webhooks · Sandbox</h3>
 				<p>
 					Generate credentials in API Integration. Send JSON from your server
@@ -70,8 +73,9 @@ POST /api/v1/order/check
 				<p>
 					Open data.payment_page or data.qr_url within 20 minutes. Check by
 					order_no or order_id. Read data.status for pending, expired, failed,
-					success or extra. A failed simulation can still succeed. Fees are zero
-					and no UPI or bank transfer occurs.
+					success or extra. A failed simulation can still succeed. A successful
+					payment uses your rate at confirmation. Check fee and net_amount in
+					INR. Extra payments stay under review. No UPI or bank transfer occurs.
 				</p>
 				<p>
 					Enable webhook testing before checkout. Copy the exact body and

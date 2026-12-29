@@ -5,6 +5,7 @@ export const editable =
 		["localhost", "127.0.0.1", "[::1]"].includes(location.hostname));
 export type Application = {
 	id: number;
+	fee_bps: number;
 	grant_id: string | null;
 	company: string;
 	website: string | null;

@@ -1,3 +1,4 @@
+import Ledger from "../components/merchant/Ledger";
 import { editable } from "../services/review";
 import { useState, useEffect } from "react";
 import { Link, NavLink, Navigate, useParams } from "react-router-dom";
@@ -21,6 +22,7 @@ import "../styles/portal.css";
 export default function Portal() {
 	const { role, page = "overview" } = useParams(),
 		admin = role === "admin";
+	const [personal, identify] = useState(false);
 	const [waiting, redirect] = useState(false);
 	const [signed, set] = useState<boolean | null>(editable ? null : false);
 	useEffect(() => {
@@ -33,8 +35,10 @@ export default function Portal() {
 					application?: { status: string };
 				};
 				redirect(!!data.application && data.application.status !== "approved");
+				identify(data.authenticated || data.application?.status === "approved");
 				set(data.authenticated);
 			} catch {
+				identify(false);
 				set(false);
 			}
 		};
@@ -109,8 +113,12 @@ export default function Portal() {
 						</Link>
 					)}
 					<small>
-						{admin ? "Admin · All stores" : "Merchant · Fern Studio"} ·{" "}
-						{signed ? "Signed in" : "Read only"}
+						{admin
+							? "Admin · All stores"
+							: personal
+								? "My account"
+								: "Sample data"}{" "}
+						· {personal ? "Signed in" : "Read only"}
 					</small>
 					{editable ? (
 						<button
@@ -134,7 +142,24 @@ export default function Portal() {
 					)}
 				</div>
 				<h1>{titles[paths.indexOf(current)]}</h1>
-				{admin ? <Admin page={current} /> : <Workspace page={page} />}
+				{admin ? (
+					<Admin page={current} />
+				) : personal &&
+					[
+						"overview",
+						"transactions",
+						"reports",
+						"settlements",
+						"refunds",
+					].includes(page) ? (
+					page === "refunds" ? (
+						<p>No sandbox refunds have been issued.</p>
+					) : (
+						<Ledger key={page} view={page} />
+					)
+				) : (
+					<Workspace page={page} />
+				)}
 			</main>
 		</div>
 	);

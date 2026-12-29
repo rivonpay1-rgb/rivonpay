@@ -122,6 +122,8 @@ type Order = {
 	outcome: string;
 	created: number;
 	paid: number | null;
+	applied_bps: number;
+	fee_paise: number;
 	merchant: number;
 };
 function detail(row: Order) {
@@ -138,8 +140,12 @@ function detail(row: Order) {
 			row.outcome === "pending" && row.created + 1200 <= Date.now() / 1000
 				? "expired"
 				: row.outcome,
-		fee: "0.00",
-		net_amount: row.paid ? amount : "0.00",
+		fee_percent: (row.applied_bps / 100).toFixed(2),
+		fee: (row.fee_paise / 100).toFixed(2),
+		net_amount:
+			row.outcome === "success"
+				? ((row.paise - row.fee_paise) / 100).toFixed(2)
+				: "0.00",
 		bank_ref: null,
 		paid_at: row.paid ? new Date(row.paid * 1000).toISOString() : null,
 		created_at: new Date(row.created * 1000).toISOString(),
@@ -273,9 +279,9 @@ orders.on(["GET", "POST"], "/checkout/:id", async (c) => {
 		.first<{ api_key: string; enabled: number }>();
 	const update = db
 		.prepare(
-			"UPDATE sandbox_orders SET outcome=?,paid=CASE WHEN ?='failed' THEN NULL ELSE unixepoch() END WHERE order_id=? AND created>unixepoch()-1200 AND (outcome='pending' OR (outcome='failed' AND ?='success')) RETURNING *",
+			"UPDATE sandbox_orders SET applied_bps=CASE WHEN ?='success' THEN coalesce((SELECT fee_bps FROM demo_applications WHERE id=sandbox_orders.merchant),0) ELSE 0 END,outcome=?,paid=CASE WHEN ?='failed' THEN NULL ELSE unixepoch() END WHERE order_id=? AND created>unixepoch()-1200 AND (outcome='pending' OR (outcome='failed' AND ?='success')) RETURNING *",
 		)
-		.bind(result, result, id, result);
+		.bind(result, result, result, id, result);
 	let changed: Order | null;
 	if (key?.enabled) {
 		const event = crypto.randomUUID();
