@@ -226,8 +226,18 @@ test("owner can grant and revoke a separate approved user's admin session", asyn
 		await main.getByText("Replay and verify locally").click();
 		await main.getByText(/Signature verified/).waitFor();
 		await main.getByText("Users Tool").click();
-		await main.getByText("Approve", { exact: true }).click();
 		main.on("dialog", (dialog) => dialog.accept());
+		await main.getByLabel(/Fee for Luna/).fill("1.25");
+		await main.getByText("Save fee").click();
+		await main.getByText(/Saved 1.25% for Luna/).waitFor();
+		assert.equal(
+			sqlite.prepare("SELECT status FROM demo_applications").get().status,
+			"pending",
+		);
+		await main.reload();
+		await main.getByLabel(/Fee for Luna/).waitFor();
+		assert.equal(await main.getByLabel(/Fee for Luna/).inputValue(), "1.25");
+		await main.getByText("Approve", { exact: true }).click();
 		await user.getByText("Your application is approved").waitFor();
 		assert.equal(await post(user, "login", credentials), 200);
 		assert.equal(await post(user, "roles", grant), 403);

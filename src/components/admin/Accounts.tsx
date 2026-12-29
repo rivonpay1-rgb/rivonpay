@@ -66,6 +66,7 @@ export default function Accounts({ details }: { details: boolean }) {
 	const [q, search] = useState(""),
 		[status, filter] = useState(""),
 		[decline, choose] = useState(0);
+	const [savedFee, showFee] = useState("");
 	const [issued, issue] = useState<{ email: string; password: string }>();
 	const { owner, supportTelegram, applications, save, error, busy } =
 		useReview();
@@ -198,6 +199,14 @@ export default function Accounts({ details }: { details: boolean }) {
 					</button>
 				</div>
 			)}
+			<p className="my-4 text-sm text-slate-300">
+				{owner
+					? "Set a fee before or after approval. Save the fee separately. Only future successful payments use the new rate."
+					: "Only the account owner can edit transaction fees."}
+			</p>
+			<div role="status" className="text-emerald-300">
+				{savedFee}
+			</div>
 			{!matches.length ? (
 				<Notice>No matching users.</Notice>
 			) : (
@@ -211,7 +220,7 @@ export default function Accounts({ details }: { details: boolean }) {
 									"Registered UTC",
 									"Role",
 									"Status",
-									"Fee",
+									"Transaction fee (%)",
 									"Action",
 								].map((k) => (
 									<th key={k}>{k}</th>
@@ -246,7 +255,8 @@ export default function Accounts({ details }: { details: boolean }) {
 										<Status value={u.status} />
 									</td>
 									<td>
-										{u.id > 0 && u.status === "approved" ? (
+										{u.id > 0 &&
+										(u.status === "approved" || u.status === "pending") ? (
 											owner ? (
 												<form
 													className="grid gap-1 min-w-28"
@@ -262,13 +272,19 @@ export default function Accounts({ details }: { details: boolean }) {
 															confirm(
 																`Set ${u.company} to ${(bps / 100).toFixed(2)}% for future successful payments?`,
 															)
-														)
-															await save({
+														) {
+															showFee("");
+															const saved = await save({
 																action: "fee",
 																id: u.id,
 																bps,
 																previous: u.fee_bps,
 															});
+															if (saved)
+																showFee(
+																	`Saved ${(bps / 100).toFixed(2)}% for ${u.company}.`,
+																);
+														}
 													}}
 												>
 													<label className="row">
@@ -295,6 +311,8 @@ export default function Accounts({ details }: { details: boolean }) {
 											) : (
 												`${(u.fee_bps / 100).toFixed(2)}%`
 											)
+										) : !u.id ? (
+											"Sample"
 										) : (
 											"—"
 										)}

@@ -49,7 +49,7 @@ Approved accounts can generate server credentials under API Integration. Keep th
 
 ## Merchant sandbox balances
 
-Apply 0008_fees before releasing the ledger. The owner sets each approved merchant's fee in Admin Console → Users Tool. Enter a percentage from 0 to 100 with up to two decimals. Default and historical fees start at zero. At successful checkout the Worker snapshots the current rate and D1 calculates fees in integer paise with half-up rounding. The read-only ledger shows only the current merchant’s orders. Gross receipts use India calendar days. Available balance excludes extra payments and deducts historical fees and recorded completed sandbox withdrawals. No live payouts, provider connections or withdrawal creation are included.
+Apply 0008_fees before releasing the ledger. The owner sets each verified pending or approved merchant's fee in Admin Console → Users Tool. Enter a percentage from 0 to 100 with up to two decimals. Default and historical fees start at zero. At successful checkout the Worker snapshots the current rate and D1 calculates fees in integer paise with half-up rounding. The read-only ledger shows only the current merchant’s orders. Gross receipts use India calendar days. Available balance excludes extra payments and deducts historical fees and recorded completed sandbox withdrawals. No live payouts, provider connections or withdrawal creation are included.
 
 Download public/rivonpay-api.pdf from /developers or API Integration. To rebuild it after API changes, run node docs/build-api.mjs with Chrome and the project dependencies installed. Commit the generated PDF with its source.
 

@@ -13,7 +13,7 @@ export function review(db: D1Database) {
 		async fee(id: number, bps: number, previous: number) {
 			return db
 				.prepare(
-					"UPDATE demo_applications SET fee_bps=? WHERE id=? AND status='approved' AND fee_bps=? RETURNING id",
+					"UPDATE demo_applications SET fee_bps=? WHERE id=? AND (status='approved' OR (status='pending' AND email_verified_at IS NOT NULL)) AND fee_bps=? RETURNING id",
 				)
 				.bind(bps, id, previous)
 				.first<{ id: number }>();
